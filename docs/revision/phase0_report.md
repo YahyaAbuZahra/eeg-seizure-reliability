@@ -117,3 +117,13 @@ After unpacking v17 on the server:
 cd ~/eeg-reliability && git log --oneline | head -1 && git status --short && echo "== end of status"
 ```
 Expected: the new commit at the top, and **nothing** between the log line and `== end of status`.
+
+## Closure — server equality verified on v17 [VERIFIED-LOG/OUTPUT, 2026-10-29]
+```
+$ git log --oneline | head -1 && git status --short && echo "== end of status"
+2d7b1d9 phase0: splits + results snapshot committed, unknowns resolved, env info without CUDA init
+== end of status
+```
+The server working tree equals commit `2d7b1d9` (tag `phase0-complete`), with no modified or untracked
+files. **Phase 0 is complete.** Phase 1 does not start before supervisor confirmation of
+`docs/preregistration.md`.
