@@ -1,0 +1,37 @@
+# =============================================================================
+# Stress-test conditions (step 09). Each condition is applied to the TEST
+# recordings of every fold; the model and its decision threshold stay frozen.
+# =============================================================================
+
+seed: 7
+step_s: 2.0                 # sliding step for stress predictions (speed; clean is re-scored at the same step)
+
+conditions:
+  - {kind: clean}
+
+  # 1. generic sensor noise
+  - {kind: gaussian, snr_db: 10}
+  - {kind: gaussian, snr_db: 0}
+
+  # 2. muscle artefact on fronto-temporal channels — the core reliability question
+  - {kind: emg, snr_db: 10}
+  - {kind: emg, snr_db: 0}
+  - {kind: emg, snr_db: -10}
+  - {kind: emg, snr_db: 0, continuous: true}
+
+  # 3. spatial information
+  - {kind: shuffle}
+  - {kind: drop_random, n: 3}
+  - {kind: drop_random, n: 9}
+  - {kind: drop_region, region: left_temporal}
+  - {kind: drop_region, region: right_temporal}
+  - {kind: drop_region, region: left_parasagittal}
+  - {kind: drop_region, region: right_parasagittal}
+  - {kind: drop_region, region: midline}
+
+  # 4. spectral information
+  - {kind: band_stop, band: delta}
+  - {kind: band_stop, band: theta}
+  - {kind: band_stop, band: alpha}
+  - {kind: band_stop, band: beta}
+  - {kind: band_stop, band: gamma}

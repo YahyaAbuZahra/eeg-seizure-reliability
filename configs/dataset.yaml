@@ -1,0 +1,117 @@
+# =============================================================================
+# Dataset configuration — single source of truth for everything data-related.
+# Any value used by code MUST live here (never hard-coded in scripts).
+# =============================================================================
+
+dataset:
+  name: CHB-MIT Scalp EEG Database
+  version: "1.0.0"
+  url: https://physionet.org/files/chbmit/1.0.0/
+  reference: >
+    Shoeb, A. (2009). Application of Machine Learning to Epileptic Seizure
+    Onset Detection and Treatment. PhD thesis, MIT.
+    Goldberger, A. et al. (2000). PhysioBank, PhysioToolkit, and PhysioNet.
+    Circulation 101(23):e215-e220.
+
+paths:                      # relative to the project root
+  raw: data/raw/chbmit
+  interim: data/interim
+  processed: data/processed
+  results: results
+  logs: logs
+
+signal:
+  expected_sfreq: 256       # Hz, per PhysioNet description
+
+channels:
+  # Canonical bipolar ("double banana" + transverse chain) montage.
+  # The EDF files list T8-P8 twice; it is kept ONCE here (22 unique pairs).
+  # Whether P7-T7 is just the inverse of T7-P7 is verified by the audit,
+  # not assumed.
+  canonical_bipolar:
+    - FP1-F7
+    - F7-T7
+    - T7-P7
+    - P7-O1
+    - FP1-F3
+    - F3-C3
+    - C3-P3
+    - P3-O1
+    - FP2-F4
+    - F4-C4
+    - C4-P4
+    - P4-O2
+    - FP2-F8
+    - F8-T8
+    - T8-P8
+    - P8-O2
+    - FZ-CZ
+    - CZ-PZ
+    - P7-T7
+    - T7-FT9
+    - FT9-FT10
+    - FT10-T8
+
+  # Pairs checked empirically by the audit (Pearson r on the first N seconds).
+  # expected_r: what we would see if the hypothesis is true.
+  redundancy_checks:
+    - {a: T7-P7, b: P7-T7, expected_r: -1.0, hypothesis: "P7-T7 is the sign-inverted T7-P7"}
+    - {a: T8-P8, b: T8-P8, expected_r: 1.0, hypothesis: "the two T8-P8 entries are identical"}
+
+  # Labels that are not scalp-EEG bipolar pairs (matched after normalisation).
+  non_eeg_patterns:
+    - "^[-.]*$"         # dummy / empty channels ("-" or ".")
+    - "ECG|EKG"         # heart
+    - "VNS"             # vagus nerve stimulator
+    - "LOC|ROC"         # eye (EOG)
+    - "LUE|RAE"         # other auxiliary leads
+    - "-REF$|-CS2$"     # referential (monopolar) recordings
+
+# -----------------------------------------------------------------------------
+# Montage used for modelling — decided in docs/decisions/0002-montage-and-data-decisions.md
+# 18-channel longitudinal bipolar "double banana" (standard clinical montage).
+# Every pair is ANODE-CATHODE, i.e. signal = V(anode) - V(cathode).
+# -----------------------------------------------------------------------------
+montage:
+  name: double_banana_18
+  pairs:
+    - FP1-F7
+    - F7-T7
+    - T7-P7
+    - P7-O1
+    - FP1-F3
+    - F3-C3
+    - C3-P3
+    - P3-O1
+    - FP2-F4
+    - F4-C4
+    - C4-P4
+    - P4-O2
+    - FP2-F8
+    - F8-T8
+    - T8-P8
+    - P8-O2
+    - FZ-CZ
+    - CZ-PZ
+  # Typos found in EDF headers by the audit (label -> correct electrode)
+  electrode_aliases:
+    "01": O1            # chb12_28, chb12_29 write O1 with a zero
+  # Suffixes that denote a common reference electrode in referential files
+  reference_suffixes: ["-CS2", "-REF"]
+
+subjects:
+  # Recording "cases" that belong to the SAME person.
+  # Source: PhysioNet page — "Case chb21 was obtained 1.5 years after case
+  # chb01, from the same female subject."
+  same_subject:
+    chb21: chb01
+
+annotations:
+  # Files present on disk but absent from the summary are treated as
+  # seizure-free ONLY if they have no .seizures annotation file
+  # (evidence from the audit: chb24 — see ADR 0002).
+  unlisted_without_seizure_file: seizure_free
+
+audit:
+  redundancy_check_seconds: 60   # signal length used for correlation checks
+  correlation_tolerance: 0.99    # |r| above this counts as "confirmed"

@@ -1,0 +1,23 @@
+# =============================================================================
+# Preprocessing configuration (step 04). See ADR 0003 for the rationale.
+# Each configuration is saved under data/processed/<tag>/ so several variants
+# (e.g. narrow-band vs broad-band for the EMG experiments) can coexist.
+# =============================================================================
+
+tag: bp0.5-45
+
+filter:
+  type: butterworth          # IIR, applied forward-backward (zero phase)
+  order: 4
+  highpass_hz: 0.5           # removes baseline drift / DC
+  lowpass_hz: 45.0           # keeps delta..low-gamma; set 100 for the broad-band variant
+  notch_hz: [60.0]           # US mains; applied only when below lowpass_hz
+  notch_quality: 30.0
+
+output:
+  dtype: float32
+  unit: uV
+
+quality:
+  flat_std_uv: 0.5           # channel std below this -> "flat" (disconnected electrode)
+  high_amplitude_uv: 500.0   # |x| above this counted as extreme amplitude

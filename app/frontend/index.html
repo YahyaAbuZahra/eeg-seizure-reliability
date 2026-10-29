@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EEG reliability lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/styles.css">
+<script>
+  // apply the saved theme before first paint (no flash)
+  try { const t = localStorage.getItem("eeglab-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 40 16" aria-hidden="true"><path d="M0 8h7l2-6 3 12 3-10 2 4h4l2-3 2 3h15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+    <h1>EEG reliability lab</h1>
+  </div>
+  <div class="pickers" id="pickers">
+    <label class="field">Model<select id="run-a"></select></label>
+    <label class="field">Compare with<select id="run-b"><option value="">none</option></select></label>
+    <label class="field">Subject<select id="subject"></select></label>
+    <label class="field wide">Recording<select id="recording"></select></label>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" aria-selected="true" data-tab="viewer">Viewer</button>
+    <button role="tab" aria-selected="false" data-tab="results">Results</button>
+    <button role="tab" aria-selected="false" data-tab="guide">Channel guide</button>
+  </nav>
+  <button class="icon-btn" id="theme" aria-label="Switch light / dark">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.5 12.5A6.5 6.5 0 0 1 7.5 4.5a6.5 6.5 0 1 0 8 8Z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+  </button>
+</header>
+
+<!-- ================================================================ viewer -->
+<main id="tab-viewer" class="viewer">
+  <!-- left rail: where on the head + what to change -->
+  <aside class="rail">
+    <section class="pane">
+      <header><h2>Head model</h2><button class="help-btn" aria-expanded="false" aria-label="About the head model">?</button></header>
+      <p class="help" hidden>10-20 electrode positions; each line is one of the 18 bipolar channels. Drag to rotate, scroll to zoom,
+        hover a line for its meaning, click to select it. After an explanation, darker blue lines carried more of the evidence;
+        red lines are removed by the current perturbation.</p>
+      <div class="head" id="head"></div>
+      <div class="row between">
+        <span class="seg" role="group" aria-label="View">
+          <button data-view="default">Top</button><button data-view="left">Left</button><button data-view="front">Front</button><button data-view="right">Right</button>
+        </span>
+        <button id="sel-clear" class="link">Clear</button>
+      </div>
+      <p class="muted small" id="selection-text"></p>
+    </section>
+
+    <section class="pane">
+      <header><h2>Perturbation</h2><button class="help-btn" aria-expanded="false" aria-label="About perturbations">?</button></header>
+      <p class="help" hidden>The same manipulations as the stress tests. "Apply" changes the whole recording and re-scores it with the
+        model on the GPU. Muscle noise is limited to 20–45 Hz on the six fronto-temporal channels.</p>
+      <fieldset id="perturb" class="options">
+        <label><input type="radio" name="kind" value="clean" checked><span>None (recorded signal)</span></label>
+        <label><input type="radio" name="kind" value="gaussian"><span>Broadband noise</span></label>
+        <label><input type="radio" name="kind" value="emg"><span>Muscle noise</span></label>
+        <label><input type="radio" name="kind" value="drop_region"><span>Remove a region</span></label>
+        <label><input type="radio" name="kind" value="drop_channels"><span>Remove selected channels</span></label>
+        <label><input type="radio" name="kind" value="band_stop"><span>Remove a frequency band</span></label>
+        <label><input type="radio" name="kind" value="shuffle"><span>Shuffle channel order</span></label>
+      </fieldset>
+      <div class="params">
+        <label data-for="gaussian emg">SNR<span><input id="snr" type="number" value="0" min="-20" max="40" step="5"> dB</span></label>
+        <label data-for="emg" class="check"><input id="continuous" type="checkbox">Continuous, not bursts</label>
+        <label data-for="drop_region">Region<select id="region"></select></label>
+        <label data-for="band_stop">Band<select id="band"></select></label>
+        <p data-for="drop_channels" class="muted small">Select the channels on the head first.</p>
+      </div>
+      <div class="row">
+        <button id="apply" class="primary">Apply</button>
+        <button id="reset" class="link">Back to recorded</button>
+      </div>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </section>
+  </aside>
+
+  <!-- centre: the signal and the model output on one time axis -->
+  <section class="stage">
+    <div class="toolbar">
+      <span class="seg">
+        <button id="prev" aria-label="Previous page"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+        <button id="next" aria-label="Next page"><svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+      </span>
+      <label class="field inline">Start<input id="start" type="number" min="0" step="1" value="0">s</label>
+      <label class="field inline">Page<select id="page"><option>10</option><option selected>20</option><option>30</option></select>s</label>
+      <label class="field inline">Scale<select id="gain"><option>50</option><option selected>100</option><option>200</option><option>500</option></select>µV</label>
+      <label class="check"><input id="overlay" type="checkbox" checked>Show recorded under perturbed</label>
+      <span class="badge" id="pert-badge" hidden></span>
+      <span class="readout" id="clock"></span>
+      <button class="help-btn" aria-expanded="false" aria-label="About the signals">?</button>
+    </div>
+    <p class="help" hidden>18-channel bipolar EEG (double banana), 0.5–45 Hz, grouped by chain from front to back. Orange: seizure
+      annotated by the CHB-MIT clinicians; bar at the top: detection by the model. Click the traces to place the cursor for an
+      explanation; ← → keys page through the recording. Below: the model's probability over the whole recording (dashed line =
+      threshold, frame = this page; click to jump). The recording is scored by the fold model that never saw this subject.</p>
+    <div class="trace-area"><canvas id="eeg" aria-label="EEG traces"></canvas></div>
+    <div class="legend" id="eeg-legend"></div>
+    <div class="timeline-area"><canvas id="timeline" aria-label="Seizure probability over the whole recording"></canvas></div>
+  </section>
+
+  <!-- right: what the model concluded and why -->
+  <aside class="inspector">
+    <section class="pane">
+      <header><h2>Outcome on this recording</h2></header>
+      <dl class="facts" id="facts"></dl>
+      <div class="outcomes" id="summary"></div>
+    </section>
+    <section class="pane">
+      <header><h2>Spectrum of the page</h2><button class="help-btn" aria-expanded="false" aria-label="About the spectrum">?</button></header>
+      <p class="help" hidden>Power per frequency of the visible page (Welch, 2 s segments), averaged over the selected channels or
+        all 18. With a perturbation applied, red shows what the model receives.</p>
+      <canvas id="spectrum" aria-label="Power spectral density"></canvas>
+      <p class="muted small" id="spectrum-text"></p>
+    </section>
+    <section class="pane grow">
+      <header><h2>Evidence behind the output</h2><button class="help-btn" aria-expanded="false" aria-label="About the explanation">?</button></header>
+      <p class="help" hidden>Integrated Gradients (64 steps, baseline = each channel's median) splits the model output for one window
+        into the share contributed by each channel; the shares add up to 100 %. The check value should be close to 0.</p>
+      <div id="explain-out" class="explain-out"></div>
+    </section>
+  </aside>
+</main>
+
+<!-- ================================================================ results -->
+<main id="tab-results" class="page" hidden>
+  <section class="card">
+    <header><h2>Models (mean over the 23 test subjects)</h2></header>
+    <p class="muted small">Every subject is scored by a model that never saw it. Sensitivity and F1 are event-level.</p>
+    <div class="scroll" id="runs-table"></div>
+  </section>
+  <section class="card">
+    <header><h2>Stress tests: change against the same model on recorded data</h2></header>
+    <p class="muted small">Paired per subject; red = AUROC drops by more than 0.02. Removing channels and muscle-like noise resemble the
+      training augmentation of the <em>aug</em> models; shuffling, removing a band and broadband noise were never seen in training.</p>
+    <div class="scroll" id="stress-table"></div>
+  </section>
+  <section class="card">
+    <header><h2>Per subject</h2><label class="field inline">Model<select id="subj-run"></select></label></header>
+    <div class="scroll" id="subject-table"></div>
+  </section>
+</main>
+
+<!-- ================================================================ guide -->
+<main id="tab-guide" class="page guide" hidden>
+  <section class="card guide-head">
+    <header><h2>Montage</h2></header>
+    <div class="head" id="guide-head"></div>
+    <p class="muted small">Hover a row of the channel table to find the channel on the head.</p>
+  </section>
+  <div class="guide-text">
+    <section class="card">
+      <header><h2>How to read an electrode name</h2></header>
+      <div class="two">
+        <table class="plain" id="letters"></table>
+        <table class="plain" id="numbers"></table>
+      </div>
+    </section>
+    <section class="card">
+      <header><h2>What a channel is</h2></header>
+      <p class="prose" id="bipolar"></p>
+    </section>
+    <section class="card">
+      <header><h2>The 18 channels</h2></header>
+      <div class="scroll"><table class="plain hover" id="channel-table"></table></div>
+    </section>
+  </div>
+</main>
+
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>

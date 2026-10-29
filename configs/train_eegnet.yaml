@@ -1,0 +1,44 @@
+# =============================================================================
+# Training + evaluation configuration (steps 07-08). Rationale: ADR 0005.
+# Copy this file to try a variant (e.g. configs/train_eegnet.yaml) — never edit
+# a config after its results are reported.
+# =============================================================================
+
+run_name: eegnet_bp0.5-45
+seed: 42
+torch_threads: 8            # be a good citizen on the shared server
+
+data:
+  preprocess_tag: bp0.5-45
+  splits: configs/splits/subject_k5_seed42.json
+  window_s: 4.0
+  label_overlap: 0.5        # window is ictal if >= 50 % of it is inside a seizure
+  clip: 20.0                # clip robust-normalised values at +-20 (extreme artifacts)
+
+sampling:
+  positives_per_epoch: 4000
+  negative_ratio: 5         # 5 inter-ictal windows per ictal window, re-drawn every epoch
+  subject_balanced: true    # chb12 (40 seizures) must not dominate
+
+model:
+  name: eegnet              # cnn1d | eegnet
+  params: {}
+
+optim:
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+  batch_size: 256
+  max_epochs: 40
+  patience: 8               # early stopping on validation AUPRC
+  amp: bf16                 # mixed precision on the A6000s
+
+eval:
+  val_step_s: 2.0           # sliding step during training-time validation (speed)
+  test_step_s: 1.0          # final validation (threshold) and test
+  batch_size: 2048
+  smoothing_windows: 3      # 3 s moving average — short on purpose (chb16 seizures are 6-14 s)
+  merge_gap_s: 10.0
+  min_event_s: 0.0
+  max_event_s: 300.0       # split longer detections (constant alarms are penalised)
+  tolerance_pre_s: 30.0     # SzCORE-style any-overlap tolerances
+  tolerance_post_s: 60.0

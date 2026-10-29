@@ -1,0 +1,52 @@
+# =============================================================================
+# v6 ablation — A: augmentation only (4 s windows)
+# Same as configs/train.yaml except the lines marked  # v6.  ADRs 0005, 0007.
+# =============================================================================
+
+run_name: cnn1d_aug_bp0.5-45                # v6
+seed: 42
+torch_threads: 8            # be a good citizen on the shared server
+
+data:
+  preprocess_tag: bp0.5-45
+  splits: configs/splits/subject_k5_seed42.json
+  window_s: 4.0
+  label_overlap: 0.5        # window is ictal if >= 50 % of it is inside a seizure
+  clip: 20.0                # clip robust-normalised values at +-20 (extreme artifacts)
+
+sampling:
+  positives_per_epoch: 4000
+  negative_ratio: 5         # 5 inter-ictal windows per ictal window, re-drawn every epoch
+  subject_balanced: true    # chb12 (40 seizures) must not dominate
+
+augment:                    # v6 — ADR 0007 — training batches only, both classes alike
+  p_channel_drop: 0.5       # half of the windows lose 1-6 random channels
+  max_channels_dropped: 6
+  p_region_drop: 0.25       # a quarter lose one whole longitudinal chain
+  p_band_noise: 0.5         # half get 13-45 Hz noise ...
+  band_noise_hz: [13.0, 45.0]
+  snr_db_range: [0.0, 20.0] # ... at 0-20 dB SNR ...
+  noise_channel_fraction: [0.2, 1.0]   # ... on 20-100 % of the channels
+
+model:
+  name: cnn1d               # cnn1d | eegnet
+  params: {}
+
+optim:
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+  batch_size: 256
+  max_epochs: 40
+  patience: 8               # early stopping on validation AUPRC
+  amp: bf16                 # mixed precision on the A6000s
+
+eval:
+  val_step_s: 2.0           # sliding step during training-time validation (speed)
+  test_step_s: 1.0          # final validation (threshold) and test
+  batch_size: 2048
+  smoothing_windows: 3      # 3 s moving average — short on purpose (chb16 seizures are 6-14 s)
+  merge_gap_s: 10.0
+  min_event_s: 0.0
+  max_event_s: 300.0       # split longer detections (constant alarms are penalised)
+  tolerance_pre_s: 30.0     # SzCORE-style any-overlap tolerances
+  tolerance_post_s: 60.0

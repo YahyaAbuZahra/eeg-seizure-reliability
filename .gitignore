@@ -1,0 +1,20 @@
+# data and outputs never go to git (too large / reproducible from scripts)
+data/raw/*
+data/interim/*
+data/processed/*
+results/*
+logs/*
+!**/.gitkeep
+
+# python
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.venv/
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
