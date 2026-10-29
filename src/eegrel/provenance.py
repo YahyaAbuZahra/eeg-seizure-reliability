@@ -65,24 +65,30 @@ def require_clean_tree(root: Path | None = None) -> dict[str, Any]:
 
 
 def environment_info() -> dict[str, Any]:
-    """Torch / CUDA / cuDNN / GPU / driver versions (empty fields when unavailable)."""
+    """Torch / CUDA / cuDNN / GPU / driver versions (empty fields when unavailable).
+
+    Never initialises CUDA itself (a context on another user's full GPU fails with OOM):
+    cuDNN and the visible devices are only read when this process already uses CUDA
+    (e.g. at the end of training); GPU models and the driver come from nvidia-smi.
+    """
     env: dict[str, Any] = {}
     try:
         import torch
 
         env["torch"] = torch.__version__
         env["cuda_runtime"] = torch.version.cuda
-        env["cudnn"] = torch.backends.cudnn.version() if torch.backends.cudnn.is_available() else None
-        env["cuda_available"] = torch.cuda.is_available()
-        # only query devices if this process already uses CUDA: never open a context on a shared GPU
-        if torch.cuda.is_available() and torch.cuda.is_initialized():
+        if torch.cuda.is_initialized():
+            env["cudnn"] = torch.backends.cudnn.version()
             env["gpus_visible"] = [torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())]
     except Exception:
         pass
     try:
-        out = subprocess.run(["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"],
-                             capture_output=True, text=True, check=True, timeout=10).stdout.split()
-        env["nvidia_driver"] = out[0] if out else None
+        res = subprocess.run(["nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader"],
+                             capture_output=True, text=True, check=True, timeout=10)
+        out = res.stdout.strip().splitlines()
+        rows = [[c.strip() for c in line.split(",")] for line in out if line.strip()]
+        env["nvidia_driver"] = rows[0][1] if rows else None
+        env["gpus_installed"] = [r[0] for r in rows]
     except Exception:
         env["nvidia_driver"] = None
     return env

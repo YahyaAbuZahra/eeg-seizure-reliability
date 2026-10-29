@@ -18,3 +18,6 @@ __pycache__/
 .vscode/
 .idea/
 .DS_Store
+
+# obsolete conda file from project start (Python 3.11); the server uses .venv + Python 3.13 (Phase 0 note)
+environment.yml

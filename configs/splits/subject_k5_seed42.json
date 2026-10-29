@@ -1,0 +1,309 @@
+{
+  "strategy": "subject-level K-fold (seizure-balanced test folds); validation = >= 4 subjects drawn from the non-test pool",
+  "k": 5,
+  "seed": 42,
+  "folds": [
+    {
+      "fold": 0,
+      "train": [
+        "chb01",
+        "chb03",
+        "chb04",
+        "chb05",
+        "chb07",
+        "chb09",
+        "chb10",
+        "chb11",
+        "chb13",
+        "chb15",
+        "chb16",
+        "chb17",
+        "chb18",
+        "chb19",
+        "chb20",
+        "chb22",
+        "chb23"
+      ],
+      "val": [
+        "chb02",
+        "chb06",
+        "chb08",
+        "chb14",
+        "chb24"
+      ],
+      "test": [
+        "chb12"
+      ],
+      "n_seizures": {
+        "train": 116,
+        "val": 42,
+        "test": 40
+      }
+    },
+    {
+      "fold": 1,
+      "train": [
+        "chb03",
+        "chb04",
+        "chb06",
+        "chb07",
+        "chb08",
+        "chb09",
+        "chb10",
+        "chb12",
+        "chb13",
+        "chb16",
+        "chb17",
+        "chb19",
+        "chb24"
+      ],
+      "val": [
+        "chb01",
+        "chb02",
+        "chb05",
+        "chb20",
+        "chb23"
+      ],
+      "test": [
+        "chb11",
+        "chb14",
+        "chb15",
+        "chb18",
+        "chb22"
+      ],
+      "n_seizures": {
+        "train": 124,
+        "val": 34,
+        "test": 40
+      }
+    },
+    {
+      "fold": 2,
+      "train": [
+        "chb01",
+        "chb04",
+        "chb08",
+        "chb12",
+        "chb13",
+        "chb14",
+        "chb15",
+        "chb16",
+        "chb18",
+        "chb22",
+        "chb23"
+      ],
+      "val": [
+        "chb02",
+        "chb05",
+        "chb06",
+        "chb07",
+        "chb10",
+        "chb11",
+        "chb19"
+      ],
+      "test": [
+        "chb03",
+        "chb09",
+        "chb17",
+        "chb20",
+        "chb24"
+      ],
+      "n_seizures": {
+        "train": 126,
+        "val": 34,
+        "test": 38
+      }
+    },
+    {
+      "fold": 3,
+      "train": [
+        "chb04",
+        "chb09",
+        "chb11",
+        "chb12",
+        "chb14",
+        "chb15",
+        "chb16",
+        "chb17",
+        "chb18",
+        "chb20",
+        "chb22",
+        "chb24"
+      ],
+      "val": [
+        "chb01",
+        "chb03",
+        "chb05",
+        "chb19",
+        "chb23"
+      ],
+      "test": [
+        "chb02",
+        "chb06",
+        "chb07",
+        "chb08",
+        "chb10",
+        "chb13"
+      ],
+      "n_seizures": {
+        "train": 125,
+        "val": 33,
+        "test": 40
+      }
+    },
+    {
+      "fold": 4,
+      "train": [
+        "chb02",
+        "chb06",
+        "chb09",
+        "chb10",
+        "chb11",
+        "chb12",
+        "chb13",
+        "chb14",
+        "chb17",
+        "chb18",
+        "chb22",
+        "chb24"
+      ],
+      "val": [
+        "chb03",
+        "chb07",
+        "chb08",
+        "chb15",
+        "chb20"
+      ],
+      "test": [
+        "chb01",
+        "chb04",
+        "chb05",
+        "chb16",
+        "chb19",
+        "chb23"
+      ],
+      "n_seizures": {
+        "train": 115,
+        "val": 43,
+        "test": 40
+      }
+    }
+  ],
+  "subject_table": [
+    {
+      "subject": "chb01",
+      "hours": 73.3825,
+      "n_seizures": 11
+    },
+    {
+      "subject": "chb02",
+      "hours": 35.26638888888889,
+      "n_seizures": 3
+    },
+    {
+      "subject": "chb03",
+      "hours": 38.001666666666665,
+      "n_seizures": 7
+    },
+    {
+      "subject": "chb04",
+      "hours": 156.065,
+      "n_seizures": 4
+    },
+    {
+      "subject": "chb05",
+      "hours": 39.00277777777778,
+      "n_seizures": 5
+    },
+    {
+      "subject": "chb06",
+      "hours": 66.735,
+      "n_seizures": 10
+    },
+    {
+      "subject": "chb07",
+      "hours": 67.05222222222223,
+      "n_seizures": 3
+    },
+    {
+      "subject": "chb08",
+      "hours": 20.00638888888889,
+      "n_seizures": 5
+    },
+    {
+      "subject": "chb09",
+      "hours": 67.87166666666667,
+      "n_seizures": 4
+    },
+    {
+      "subject": "chb10",
+      "hours": 50.02333333333333,
+      "n_seizures": 7
+    },
+    {
+      "subject": "chb11",
+      "hours": 34.79361111111111,
+      "n_seizures": 3
+    },
+    {
+      "subject": "chb12",
+      "hours": 23.694444444444443,
+      "n_seizures": 40
+    },
+    {
+      "subject": "chb13",
+      "hours": 33.0,
+      "n_seizures": 12
+    },
+    {
+      "subject": "chb14",
+      "hours": 26.0,
+      "n_seizures": 8
+    },
+    {
+      "subject": "chb15",
+      "hours": 40.01,
+      "n_seizures": 20
+    },
+    {
+      "subject": "chb16",
+      "hours": 19.0,
+      "n_seizures": 10
+    },
+    {
+      "subject": "chb17",
+      "hours": 21.006666666666668,
+      "n_seizures": 3
+    },
+    {
+      "subject": "chb18",
+      "hours": 35.63472222222222,
+      "n_seizures": 6
+    },
+    {
+      "subject": "chb19",
+      "hours": 29.929444444444446,
+      "n_seizures": 3
+    },
+    {
+      "subject": "chb20",
+      "hours": 27.601666666666667,
+      "n_seizures": 8
+    },
+    {
+      "subject": "chb22",
+      "hours": 31.003055555555555,
+      "n_seizures": 3
+    },
+    {
+      "subject": "chb23",
+      "hours": 26.558333333333334,
+      "n_seizures": 7
+    },
+    {
+      "subject": "chb24",
+      "hours": 21.296388888888888,
+      "n_seizures": 16
+    }
+  ]
+}

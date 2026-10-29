@@ -107,7 +107,8 @@ stress tests and explanations; only the model input differs.
 
 | Frozen artefact | SHA-256 |
 |---|---|
-| `configs/splits/subject_k5_seed42.json` | *to be recorded in Phase 0.2* |
+| `configs/splits/subject_k5_seed42.json` | `9210724fe059d10c2f4435d3b1ed56cdbfdbad178dd612899f604d970d8c976e` |
+| `audit/snapshots/snapshot_20261029T055342Z.json` (results of the 5 legacy runs) | `ae5d4d88a8da50fb3324ceee98e30a74d75f38d516ab5cde0692ab04a57eb458` |
 
 ## Research principles
 
