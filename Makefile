@@ -1,5 +1,5 @@
 # One-word commands for every pipeline step.  Run `make help`.
-.PHONY: help check download verify audit audit-quick preprocess preprocess-quick explore splits train-quick train-all summarize stress-all stress-summary false-alarms explain-all compare calibrate app update test lint
+.PHONY: help check download verify audit audit-quick preprocess preprocess-quick explore splits train-quick train-all summarize stress-all stress-summary false-alarms explain-all compare calibrate app snapshot update test lint
 
 N_JOBS ?= 32
 GPU ?= 0
@@ -25,6 +25,7 @@ help:
 	@echo "make explain-all       Integrated Gradients, 5 folds     (step 12) [GPUS, CONFIG]"
 	@echo "make compare           baseline vs v6 vs EEGNet table    (step 13)"
 	@echo "make calibrate         temperature scaling + patient-adaptive thresholds (step 15)"
+	@echo "make snapshot          compact results snapshot for the audit (step 16)"
 	@echo "make app               reliability lab web app (step 14) [GPU=5]; then forward port 8000"
 	@echo "make update            after unpacking a new version: tests + restart the lab [GPU=5]"
 	@echo "make test              run unit tests"
@@ -87,6 +88,9 @@ app:
 
 calibrate:
 	python scripts/15_calibration.py --configs $(RUNS)
+
+snapshot:
+	python scripts/16_snapshot.py
 
 update:
 	bash scripts/update_server.sh $(GPU)

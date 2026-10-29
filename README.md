@@ -34,7 +34,8 @@ eeg-reliability/
 │   ├── 12_explain.py / 12_explain_all.sh   Integrated-Gradients maps
 │   ├── 13_compare_runs.py           paired comparison of runs
 │   ├── 14_app.py                    start the interactive reliability lab
-│   └── 15_calibration.py            temperature scaling + patient-adaptive thresholds
+│   ├── 15_calibration.py            temperature scaling + patient-adaptive thresholds
+│   └── 16_snapshot.py               compact results snapshot (audit)
 ├── src/eegrel/         importable, tested library code
 │   ├── config.py       config loading + fingerprint
 │   ├── provenance.py   run manifests + logging
@@ -93,6 +94,20 @@ make calibrate         # step 15: calibration on saved predictions (no retrainin
 
 All models share splits, labels, thresholds (chosen on validation subjects), event scoring,
 stress tests and explanations; only the model input differs.
+
+## Provenance and frozen artefacts (audit revision, Phase 0)
+
+- The code is under git. Every result must come from a commit: `scripts/07_train.py` **refuses to
+  train from a working tree with uncommitted or untracked files**, and every `run_manifest.json`
+  records the full commit, the dirty flag, and torch / CUDA / cuDNN / driver versions.
+- `make snapshot` (step 16) writes a compact, committable record of all finished runs
+  (fold compositions, thresholds, best epochs, val/test metrics, window counts per class,
+  library versions, SHA-256 of checkpoints and predictions) to `results/snapshot/`.
+- Preregistration of the revision experiments: `docs/preregistration.md` (amendments are logged there).
+
+| Frozen artefact | SHA-256 |
+|---|---|
+| `configs/splits/subject_k5_seed42.json` | *to be recorded in Phase 0.2* |
 
 ## Research principles
 

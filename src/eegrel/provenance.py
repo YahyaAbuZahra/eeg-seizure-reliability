@@ -21,22 +21,71 @@ from typing import Any
 
 from .config import PROJECT_ROOT, config_hash
 
-TRACKED_PACKAGES = ["numpy", "scipy", "pandas", "mne", "torch", "braindecode"]
+TRACKED_PACKAGES = ["numpy", "scipy", "pandas", "mne", "torch", "fastapi", "edfio"]
+
+
+class DirtyTreeError(RuntimeError):
+    """Raised when a result-producing step is started from uncommitted code."""
+
+
+def git_state(root: Path | None = None) -> dict[str, Any]:
+    """{"commit": full sha | None, "short": ..., "dirty": bool | None, "dirty_files": [...]}.
+
+    `dirty` counts modified, staged AND untracked (not ignored) files: a result must be
+    reproducible from the commit alone.
+    """
+    root = Path(root or PROJECT_ROOT)
+    try:
+        sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True,
+                             text=True, check=True).stdout.strip()
+        status = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=root,
+                                capture_output=True, text=True, check=True).stdout.splitlines()
+    except Exception:
+        return {"commit": None, "short": None, "dirty": None, "dirty_files": []}
+    files = [line[3:] for line in status if line.strip()]
+    return {"commit": sha, "short": sha[:7], "dirty": bool(files), "dirty_files": files[:50]}
 
 
 def _git_commit() -> str | None:
-    try:
-        out = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"],
-            cwd=PROJECT_ROOT, capture_output=True, text=True, check=True,
-        )
-        dirty = subprocess.run(
-            ["git", "status", "--porcelain"],
-            cwd=PROJECT_ROOT, capture_output=True, text=True, check=True,
-        ).stdout.strip()
-        return out.stdout.strip() + ("-dirty" if dirty else "")
-    except Exception:
+    g = git_state()
+    if g["commit"] is None:
         return None
+    return g["short"] + ("-dirty" if g["dirty"] else "")
+
+
+def require_clean_tree(root: Path | None = None) -> dict[str, Any]:
+    """Refuse to produce results from code that is not exactly a commit (preregistration rule)."""
+    g = git_state(root)
+    if g["commit"] is None:
+        raise DirtyTreeError("not a git repository (or git not installed): results must come from a commit")
+    if g["dirty"]:
+        shown = "\n  ".join(g["dirty_files"])
+        raise DirtyTreeError(f"working tree differs from commit {g['short']} — commit or remove:\n  {shown}")
+    return g
+
+
+def environment_info() -> dict[str, Any]:
+    """Torch / CUDA / cuDNN / GPU / driver versions (empty fields when unavailable)."""
+    env: dict[str, Any] = {}
+    try:
+        import torch
+
+        env["torch"] = torch.__version__
+        env["cuda_runtime"] = torch.version.cuda
+        env["cudnn"] = torch.backends.cudnn.version() if torch.backends.cudnn.is_available() else None
+        env["cuda_available"] = torch.cuda.is_available()
+        # only query devices if this process already uses CUDA: never open a context on a shared GPU
+        if torch.cuda.is_available() and torch.cuda.is_initialized():
+            env["gpus_visible"] = [torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())]
+    except Exception:
+        pass
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"],
+                             capture_output=True, text=True, check=True, timeout=10).stdout.split()
+        env["nvidia_driver"] = out[0] if out else None
+    except Exception:
+        env["nvidia_driver"] = None
+    return env
 
 
 def _versions() -> dict[str, str]:
@@ -57,6 +106,8 @@ def write_manifest(out_dir: Path, step: str, cfg: dict[str, Any],
         "python": sys.version.split()[0],
         "platform": platform.platform(),
         "git_commit": _git_commit(),
+        "git": {k: v for k, v in git_state().items() if k != "dirty_files"},
+        "environment": environment_info(),
         "config_source": cfg.get("_source") or {k: v.get("_source") for k, v in cfg.items()
                                                 if isinstance(v, dict) and "_source" in v},
         "config_hash": config_hash(cfg),

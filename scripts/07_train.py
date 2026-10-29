@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from eegrel.config import PROJECT_ROOT, load_config  # noqa: E402
 from eegrel.gpu import pin_gpu  # noqa: E402
-from eegrel.provenance import setup_logging, write_manifest  # noqa: E402
+from eegrel.provenance import DirtyTreeError, require_clean_tree, setup_logging, write_manifest  # noqa: E402
 from eegrel.training.train import train_fold  # noqa: E402
 
 
@@ -29,6 +29,10 @@ def main() -> None:
     ap.add_argument("--gpu", default="0", help="GPU index, or 'cpu'")
     ap.add_argument("--quick", action="store_true", help="tiny smoke test")
     args = ap.parse_args()
+    try:                                          # preregistration: results only from committed code
+        git = require_clean_tree()
+    except DirtyTreeError as exc:
+        sys.exit(f"REFUSING TO TRAIN: {exc}")
 
     cfg, ds_cfg = load_config(args.config), load_config(args.dataset_config)
     splits = json.loads((PROJECT_ROOT / cfg["data"]["splits"]).read_text())
@@ -40,7 +44,8 @@ def main() -> None:
     metrics = train_fold(cfg, splits, args.fold, ds_cfg["paths"]["processed"] / cfg["data"]["preprocess_tag"],
                          out_dir, device, log, quick=args.quick)
     write_manifest(out_dir, "07_train", {"train": cfg, "dataset": ds_cfg},
-                   extra={"fold": args.fold, "device": device, "best_epoch": metrics["best_epoch"]})
+                   extra={"fold": args.fold, "device": device, "best_epoch": metrics["best_epoch"],
+                          "trained_from_commit": git["commit"]})
     log.info("Results in %s", out_dir)
 
 
