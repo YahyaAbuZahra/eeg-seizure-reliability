@@ -1,8 +1,8 @@
 # Preregistration — revision after the technical audit (Phases 1–5)
 
-Version 1.1 · 2026-10-29 · Status: v1.0 (commit `a4494be`, tag `prereg-v1.0`) **approved by the
-supervisor**; v1.1 adds amendments A1–A4 (§12, tag `prereg-v1.1`). Both were committed before any
-Phase 1–4 experiment. Any later change is recorded in the amendment log (§12) with its date,
+Version 1.2 · 2026-10-29 · Status: v1.0 (commit `a4494be`, tag `prereg-v1.0`) **approved by the
+supervisor**; v1.1 adds amendments A1–A4 (tag `prereg-v1.1`); v1.2 adds amendments B1–B5 (tag
+`prereg-v1.2`). All were committed before any Phase 1–5 code or experiment. Any later change is recorded in the amendment log (§12) with its date,
 reason and the commit that introduced it. Nothing in this document may be edited silently.
 
 ---
@@ -86,7 +86,7 @@ check against the new seed-42 runs.
 | `ctxtf_causal` | new | CtxTransformer, head on the **last** 16 tokens | 56 s past + 4 s target at the end | TF set | 3.3 |
 | `ctxtf_4s_causal` | new (**A1**) | CtxTransformer; same past-only normalisation and 5-min no-score rule as `ctxtf_causal` | 4 s / 4 s | TF set | 3.3 |
 | `cnn1d_aug_mo` | new | CNN1D + augmentation | 4 s / 4 s | **TF set** | 3.4 |
-| `ctxtf_16s`, `ctxtf_30s` | optional | CtxTransformer | 16 s / 30 s centred | TF set | 3.5 |
+| `ctxtf_16s`, `ctxtf_30s` | **required (B2)** | CtxTransformer | 16 s / 30 s centred / 4 s | TF set | 3.5 |
 
 - **CNN set:** AdamW lr 1e-3, weight decay 1e-4, batch 256, 4000 positives per epoch (+5× negatives),
   ≤ 40 epochs, patience 8, no gradient clipping, validation step 2 s.
@@ -102,8 +102,9 @@ check against the new seed-42 runs.
   complete the 2 × 2 (architecture ∈ {conv encoder, conv encoder + Transformer} ×
   context ∈ {4 s, 60 s}) with **one** encoder. `cnn1d_aug_mo` links the 2 × 2 to the earlier CNN1D
   results.
-- **Compute rule:** if compute forces fewer seeds for `cnn1d_aug_mo` or the optional context
-  lengths, the minimum is 1 seed. This is reported, and these runs are then exploratory only.
+- **Compute rule:** if compute forces fewer seeds for `cnn1d_aug_mo`, the minimum is 1 seed. This
+  is reported, and the run is then exploratory only. Since **B2**, `ctxtf_16s` and `ctxtf_30s` are
+  required with 3 seeds.
 - **Legacy vs new seed 42 (A4).** The comparison between the new seed-42 runs and the legacy
   seed-42 runs is **report-only**: differences are documented, and no decision depends on them.
 - **No hyperparameter tuning** of any model. Early best epochs are **not** corrected unless an
@@ -208,11 +209,19 @@ check against the new seed-42 runs.
 - **S1 therefore estimates the combined price of an online-compatible design.** It cannot be
   attributed to context direction alone.
 
+**Context-length curve (B2), descriptive, inside F2.** The 3-seed per-subject event F1,
+sensitivity, FP/h and AUPRC of `ctxtf_4s`, `ctxtf_16s`, `ctxtf_30s` and `ctxtf_aug` (60 s) are
+reported as a curve, with bootstrap CIs.
+- **No hypothesis test is attached to the curve and no new Holm family is created.** It is
+  descriptive secondary evidence. The 4 s and 60 s end points are already tested in C3.
+
 **Family F3 — external validation (Siena, prospective).** C1, C3 and C6 on event F1, Holm over 3.
 - **"Replicates"** = same sign as on CHB-MIT and Holm p < 0.05.
 - **"Directionally consistent"** = same sign, not significant.
 
-**Family F4 — robustness (Phase 5.1).**
+**Family F4 — robustness (Phase 5.1).** **Coverage (B1):** CHB-MIT stress tests (all 20 conditions)
+for **all** Phase 2–3 models on **all 3 seeds**. Per-subject Δ values are seed-averaged before the
+tests below.
 - Per model: the 8 out-of-distribution conditions (shuffle; band_stop δ/θ/α/β/γ; gaussian 10 dB
   and 0 dB) × {ΔAUROC, Δevent sensitivity} vs 0, with Holm over 16 within each model.
 - In-distribution conditions (EMG-like, channel and chain dropout) are reported for the augmented
@@ -265,8 +274,10 @@ Everything else is labelled exploratory.
   median of the 5 validation thresholds.
 - **Why A2:** averaging probabilities compresses extreme values, which makes thresholds near 0.999
   inapplicable. The ensemble result is reported, but nothing is decided on it.
-- **Metrics:** the same event and window metrics, per subject and pooled. Stress tests (all 20
-  conditions) are run for `cnn1d`, `cnn1d_aug` and `ctxtf_aug` at minimum.
+- **Metrics:** the same event and window metrics, per subject and pooled.
+- **Siena stress tests (B3):** all 20 conditions, for **all** Phase 2–3 models and **all 3 seeds**,
+  each fold model applied separately (as in the primary rule). The robustness conclusions remain
+  based on the out-of-distribution conditions (F4).
 - **Discussion:** the paediatric → adult shift (CHB-MIT → Siena) is analysed as domain shift; no
   adaptation is attempted.
 
@@ -280,8 +291,8 @@ Everything else is labelled exploratory.
   the full input.
 - **Second baseline (sanity check of band shares):** the input low-pass filtered at 4 Hz
   (Butterworth, order 4, zero-phase), in addition to the zero baseline.
-- **Coverage:** all Phase 2 models (seed 42) plus `aug_w8` (legacy) and the Phase 3 models. Any
-  omission is stated with its reason.
+- **Coverage (B1):** all Phase 2 and Phase 3 models on **all 3 seeds**, plus `aug_w8` (legacy,
+  seed 42). Any omission is stated with its reason.
 - **Rule for claims:** band-level claims rest on ablation (band_stop). IG band shares are reported
   as descriptive only.
 
@@ -290,6 +301,31 @@ Everything else is labelled exploratory.
 If the TUH EEG Artifact Corpus is obtained: false-positive window rate on muscle-labelled
 segments vs clean background, per model. If it is not done, every EMG claim is restricted to
 "simulated additive 20–45 Hz noise on six fronto-temporal channels".
+- **Trigger (B4).** The analysis runs **only** if the user sets the environment variable
+  `TUAR_DIR` to a local copy of TUAR. TUAR requires registration, so it is never downloaded
+  automatically. If `TUAR_DIR` is absent, the step is skipped, this is recorded, and the restricted
+  EMG claim applies.
+
+## 10a. Workflow (B5)
+
+- **One pipeline.** Phases 1–5 and an independent verification run unattended in one pipeline
+  (`scripts/run_revision.sh`), from one tagged commit (`paper-v1`). Per-phase supervisor review is
+  replaced by automatic gates and one final review.
+- **Automatic gates — the pipeline stops if:**
+  - the tree is dirty, HEAD is not `paper-v1`, or the tests fail at start;
+  - any threshold is still at a grid boundary after the extension rule (§3);
+  - a loss is NaN or inf, a fold has no predictions, or a checkpoint is missing;
+  - more than half of the Siena recordings are excluded by the montage rule (§8);
+  - Siena signals would be loaded before all Phase 2–3 checkpoints exist;
+  - free disk space is below a safe margin before large outputs are written.
+- **Report-only flag (not a stop, per A4):** the new seed-42 subject-mean AUROC differs from the
+  legacy seed-42 run by more than 0.10 for any model.
+- **Independent verification (last step).** A separate script that does not import the project's
+  metrics or statistics code recomputes, from the saved prediction files:
+  - event F1, sensitivity, FP/h and window AUROC for C1 and C3, on CHB-MIT and Siena;
+  - the Wilcoxon p for C1.
+
+  Any difference > 1e-6 in window metrics, or any mismatch in event counts, is a failure.
 
 ## 11. Reporting commitments
 
@@ -315,3 +351,8 @@ segments vs clean background, per model. If it is not done, every EMG claim is r
 | 2026-10-29 | `prereg-v1.1` | §8 | **A2:** primary Siena rule = each fold model with its own validation threshold; per-subject metrics averaged over fold models, then seeds. The probability ensemble with the median threshold becomes secondary and descriptive. | Supervisor: probability averaging compresses extremes and conflicts with thresholds near 0.999. |
 | 2026-10-29 | `prereg-v1.1` | §7 (F5) | **A3:** pre-ictal inclusion rule (window inside the recording; no overlap with any seizure or 60 s post-ictal period); excluded seizures reported per subject; limitation stated. | Supervisor: contaminated or truncated pre-ictal baselines. |
 | 2026-10-29 | `prereg-v1.1` | §5, §4 | **A4:** event F1 = 0 for ≥ 1 seizure and 0 detections; undefined-case rules for every metric and for averaging and paired tests; the new-vs-legacy seed-42 comparison is report-only. | Supervisor: definitions. |
+| 2026-10-29 | `prereg-v1.2` | §9, §7 (F4) | **B1:** stress tests (20 conditions) and IG on **all 3 seeds** of **all** Phase 2–3 models. | Supervisor: strongest defensible version; ≈ 23 h extra wall clock accepted. |
+| 2026-10-29 | `prereg-v1.2` | §4, §7 | **B2:** `ctxtf_16s` and `ctxtf_30s` required (3 seeds, TF set); context-length curve (4/16/30/60 s) reported in F2 as descriptive secondary, with no new Holm family. | Supervisor. |
+| 2026-10-29 | `prereg-v1.2` | §8 | **B3:** Siena stress tests for all Phase 2–3 models, all 3 seeds. | Supervisor. |
+| 2026-10-29 | `prereg-v1.2` | §10 | **B4:** TUAR analysis only if `TUAR_DIR` is provided; never downloaded automatically; otherwise skipped, with the restricted EMG claim. | TUAR requires registration. |
+| 2026-10-29 | `prereg-v1.2` | §10a | **B5:** unattended single pipeline with automatic gates, a report-only seed-42 flag, and an independent verification step; per-phase review replaced by one final review. | Supervisor: change of plan. |
