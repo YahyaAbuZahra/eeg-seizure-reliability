@@ -1,7 +1,8 @@
 # Preregistration — revision after the technical audit (Phases 1–5)
 
-Version 1.0 · 2026-10-29 · Status: **committed before any Phase 2–4 experiment**; awaiting
-supervisor confirmation. Any later change is recorded in the amendment log (§12) with its date,
+Version 1.1 · 2026-10-29 · Status: v1.0 (commit `a4494be`, tag `prereg-v1.0`) **approved by the
+supervisor**; v1.1 adds amendments A1–A4 (§12, tag `prereg-v1.1`). Both were committed before any
+Phase 1–4 experiment. Any later change is recorded in the amendment log (§12) with its date,
 reason and the commit that introduced it. Nothing in this document may be edited silently.
 
 ---
@@ -83,6 +84,7 @@ check against the new seed-42 runs.
 | `ctx_cnn_4s` | new (**addition**, see note) | same conv encoder, no Transformer | 4 s / 4 s | TF set | 3 |
 | `ctxtf_4s` | new | CtxTransformer | 4 s / 4 s | TF set | 3.2 |
 | `ctxtf_causal` | new | CtxTransformer, head on the **last** 16 tokens | 56 s past + 4 s target at the end | TF set | 3.3 |
+| `ctxtf_4s_causal` | new (**A1**) | CtxTransformer; same past-only normalisation and 5-min no-score rule as `ctxtf_causal` | 4 s / 4 s | TF set | 3.3 |
 | `cnn1d_aug_mo` | new | CNN1D + augmentation | 4 s / 4 s | **TF set** | 3.4 |
 | `ctxtf_16s`, `ctxtf_30s` | optional | CtxTransformer | 16 s / 30 s centred | TF set | 3.5 |
 
@@ -102,6 +104,8 @@ check against the new seed-42 runs.
   results.
 - **Compute rule:** if compute forces fewer seeds for `cnn1d_aug_mo` or the optional context
   lengths, the minimum is 1 seed. This is reported, and these runs are then exploratory only.
+- **Legacy vs new seed 42 (A4).** The comparison between the new seed-42 runs and the legacy
+  seed-42 runs is **report-only**: differences are documented, and no decision depends on them.
 - **No hyperparameter tuning** of any model. Early best epochs are **not** corrected unless an
   amendment is registered before the run (Phase 2.3 flag: report if most `ctxtf_aug` best epochs ≤ 3).
 
@@ -114,6 +118,17 @@ check against the new seed-42 runs.
 - **The 0.5–45 Hz filter remains zero-phase** (a preprocessing change is out of scope). Its
   look-ahead is limited to the filter's impulse response, but this residual non-causality is
   stated as a limitation of every latency claim.
+- **Matched causal control (A1).** `ctxtf_4s_causal` uses the identical past-only normalisation and
+  5-min no-score rule, with a 4 s input. The two causal models therefore differ **only** in context
+  length.
+- **Identical evaluable time (A1).** For both causal models, every metric is computed on the same
+  evaluable time. This covers validation threshold selection as well as test scoring: windows whose
+  target starts in the first 5 min of a recording are removed from both models' predictions before
+  thresholding and scoring. A seizure counts as excluded if its onset lies in excluded time. We
+  report:
+  - the number of excluded seizures and hours, per split and per subject;
+  - the excluded seizures that overlap evaluable time and are therefore scored partially. These
+    are listed but kept, because the event rule treats them like any other seizure.
 
 ## 5. Endpoints
 
@@ -130,6 +145,26 @@ check against the new seed-42 runs.
   Window metrics carry the note that context models see neighbouring seizure segments.
 - **Reporting:** every table reports **pooled** (all subjects' events and hours together) **and
   subject-mean** values.
+- **Undefined values (A4).** Every case where a metric is undefined is handled as follows. Each
+  exclusion is counted and reported per table.
+
+  | Metric (per subject) | Rule |
+  |---|---|
+  | Event F1 | ≥ 1 seizure and 0 detections → **F1 = 0**. 0 seizures and 0 detections → undefined. 0 seizures with ≥ 1 detection → F1 = 0 (precision 0). In CHB-MIT every subject has ≥ 1 seizure. |
+  | Event sensitivity | Undefined if the subject has 0 seizures (in the evaluated time). |
+  | Event precision | Undefined if 0 detections. It is not used as an endpoint, only inside F1. |
+  | FP/h | Always defined, because recorded hours > 0. |
+  | Median latency | Undefined if no seizure is detected. Excluded from the latency summary; the count of such subjects is reported. |
+  | Window AUROC | Undefined if the subject has no ictal or no inter-ictal windows. |
+  | Window AUPRC | Undefined if the subject has no ictal windows. |
+  | Sensitivity at matched FP/h | Always defined: the maximum sensitivity over thresholds with FP/h ≤ target, where a threshold above all scores gives FP/h = 0 and sensitivity = 0. |
+
+  - **Averaging rules:**
+    - Over fold models (Siena, §8) and over seeds, the mean is taken over the defined values only.
+    - A subject undefined in every seed (or fold model) is undefined.
+  - **Paired tests:** a subject undefined in either arm is dropped from that test, and n is
+    reported with every test.
+  - **Pooled metrics:** undefined only if their denominator is 0.
 - **Official SzCORE scoring:** the `timescoring` package with default parameters is reported next
   to our scoring for the primary and secondary event metrics. If it cannot be installed this is
   stated and it is skipped. It is not used for any decision.
@@ -161,11 +196,17 @@ check against the new seed-42 runs.
 | C3 | `ctxtf_aug` − `ctxtf_4s` | effect of 60 s context, Transformer |
 | C4 | `ctxtf_aug` − `ctx_cnn` | effect of the Transformer at 60 s |
 | C5 | `ctxtf_4s` − `ctx_cnn_4s` | effect of the Transformer at 4 s |
-| C6 | `ctxtf_causal` − `ctxtf_4s` | effect of past-only context |
+| C6 | `ctxtf_causal` − `ctxtf_4s_causal` (**A1**) | effect of past-only context, with normalisation and evaluable time held equal |
 | C7 | `cnn1d_aug` − `cnn1d` | effect of augmentation |
 
-**Family F2 — secondary, CHB-MIT CV.** C1–C7 × {sensitivity, FP/h, sensitivity at 0.25 FP/h,
-AUPRC}, with Holm over 28. All results are labelled secondary.
+**Family F2 — secondary, CHB-MIT CV.** C1–C7 and **S1** × {sensitivity, FP/h, sensitivity at
+0.25 FP/h, AUPRC}, with **Holm over 32** (A1). All results are labelled secondary.
+- **S1 = `ctxtf_causal` − `ctxtf_aug`** ("cost of causality"). It differs in **three** ways at
+  once: past-only vs centred context, past-only vs whole-recording normalisation, and evaluable
+  time. `ctxtf_causal` is scored on its evaluable time, `ctxtf_aug` on the full recordings, and
+  the excluded time is reported.
+- **S1 therefore estimates the combined price of an online-compatible design.** It cannot be
+  attributed to context direction alone.
 
 **Family F3 — external validation (Siena, prospective).** C1, C3 and C6 on event F1, Holm over 3.
 - **"Replicates"** = same sign as on CHB-MIT and Holm p < 0.05.
@@ -184,6 +225,14 @@ AUPRC}, with Holm over 28. All results are labelled secondary.
 min(30 s, duration)). Compare seizures missed by all Phase 2 models (seed-averaged detection = 0)
 with all other seizures, using the difference in means and a subject-cluster bootstrap 95 % CI
 (10,000 resamples). The claim requires the CI to exclude 0.
+- **Inclusion rule (A3).** A seizure is included only if its pre-ictal window
+  [onset − 70 s, onset − 10 s) lies entirely within the same recording **and** overlaps no
+  annotated seizure and no 60 s post-ictal period [offset, offset + 60 s) of any seizure.
+- **Reporting.** The number of excluded seizures per subject is reported, and the excluded
+  seizures' detection status is listed.
+- **Stated limitation.** Exclusions are expected to be concentrated in subjects with clustered
+  seizures (e.g. chb12) and in seizures near file starts. The analysis therefore under-represents
+  exactly the dense-seizure subjects; this is stated as a limitation of F5.
 
 **Claim rule (Phase 6.3).** A result enters the paper's claims only if:
 - it is Holm-significant in its family;
@@ -206,9 +255,16 @@ Everything else is labelled exploratory.
   missing single pair is set to 0 (the channel median) and flagged. Unmappable channels are
   documented.
 - **Models:** Phase 2–3 models are used without any retraining or re-tuning.
-- **Prediction rule (fixed):** for each model and seed, average the probabilities of its 5 fold
-  models. The threshold is the median of the same 5 folds' validation thresholds after Phase 1
-  re-thresholding. Results are reported per seed and as the seed mean.
+- **Primary prediction rule (A2):**
+  1. Each of the 5 fold models of a model and seed is applied **separately** to every Siena
+     recording, with **its own** Phase-1 validation threshold.
+  2. Per-subject metrics are computed per fold model, averaged over the 5 fold models, then
+     averaged over the 3 seeds. Undefined values follow §5.
+  3. F3 uses these per-subject values.
+- **Secondary, descriptive only (A2):** the 5-model probability ensemble (mean probability) with the
+  median of the 5 validation thresholds.
+- **Why A2:** averaging probabilities compresses extreme values, which makes thresholds near 0.999
+  inapplicable. The ensemble result is reported, but nothing is decided on it.
 - **Metrics:** the same event and window metrics, per subject and pooled. Stress tests (all 20
   conditions) are run for `cnn1d`, `cnn1d_aug` and `ctxtf_aug` at minimum.
 - **Discussion:** the paediatric → adult shift (CHB-MIT → Siena) is analysed as domain shift; no
@@ -254,4 +310,8 @@ segments vs clean background, per model. If it is not done, every EMG claim is r
 
 | Date | Commit | Section | Change | Reason |
 |---|---|---|---|---|
-| — | — | — | (none yet) | — |
+| 2026-10-29 | `prereg-v1.0` (`a4494be`) | all | v1.0 approved by the supervisor, including `ctx_cnn_4s`, the primary endpoint and the families | — |
+| 2026-10-29 | `prereg-v1.1` | §4, §7 (C6, F2) | **A1:** added `ctxtf_4s_causal` (3 seeds, TF set; same past-only normalisation and 5-min rule). C6 redefined as `ctxtf_causal` − `ctxtf_4s_causal`. Both are scored on identical evaluable time (including validation thresholding); excluded seizures and hours are reported. New S1 = `ctxtf_causal` − `ctxtf_aug` in F2, which grows from 28 to 32 tests. F1 stays at 7 and F3 at 3. | Supervisor: the v1.0 C6 confounded context with normalisation and evaluable time. |
+| 2026-10-29 | `prereg-v1.1` | §8 | **A2:** primary Siena rule = each fold model with its own validation threshold; per-subject metrics averaged over fold models, then seeds. The probability ensemble with the median threshold becomes secondary and descriptive. | Supervisor: probability averaging compresses extremes and conflicts with thresholds near 0.999. |
+| 2026-10-29 | `prereg-v1.1` | §7 (F5) | **A3:** pre-ictal inclusion rule (window inside the recording; no overlap with any seizure or 60 s post-ictal period); excluded seizures reported per subject; limitation stated. | Supervisor: contaminated or truncated pre-ictal baselines. |
+| 2026-10-29 | `prereg-v1.1` | §5, §4 | **A4:** event F1 = 0 for ≥ 1 seizure and 0 detections; undefined-case rules for every metric and for averaging and paired tests; the new-vs-legacy seed-42 comparison is report-only. | Supervisor: definitions. |
