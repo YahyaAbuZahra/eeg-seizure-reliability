@@ -18,7 +18,7 @@ Two levels, both reported:
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 from scipy.stats import rankdata
@@ -95,9 +95,35 @@ def smooth(p: np.ndarray, k: int) -> np.ndarray:
     return np.convolve(p, kernel, mode="same") / np.convolve(np.ones(len(p)), kernel, mode="same")
 
 
-def detections(starts_s: np.ndarray, p: np.ndarray, threshold: float, cfg: EventConfig
-               ) -> list[tuple[float, float]]:
-    """Contiguous supra-threshold windows -> (onset, offset) events in seconds."""
+def detections(starts_s: np.ndarray, p: np.ndarray, threshold: float, cfg: EventConfig,
+               smoothed: np.ndarray | None = None) -> list[tuple[float, float]]:
+    """Contiguous supra-threshold windows -> (onset, offset) events in seconds (vectorised).
+
+    Identical to `detections_reference` (the original loop, kept as the test oracle): an active
+    window joins the current event if its start is at most `merge_gap_s` after the event's end.
+    `smoothed` may be passed to avoid re-smoothing when sweeping many thresholds.
+    """
+    sm = smooth(p, cfg.smoothing_windows) if smoothed is None else smoothed
+    ta = np.asarray(starts_s, dtype=float)[sm >= threshold]
+    if len(ta) == 0:
+        return []
+    brk = np.flatnonzero(ta[1:] - (ta[:-1] + cfg.win_s) > cfg.merge_gap_s) + 1
+    on = ta[np.r_[0, brk]]
+    off = ta[np.r_[brk - 1, len(ta) - 1]] + cfg.win_s
+    out = []
+    for a, b in zip(on.tolist(), off.tolist(), strict=True):
+        if b - a < cfg.min_event_s:
+            continue
+        while b - a > cfg.max_event_s:            # split over-long detections
+            out.append((a, a + cfg.max_event_s))
+            a += cfg.max_event_s
+        out.append((a, b))
+    return out
+
+
+def detections_reference(starts_s: np.ndarray, p: np.ndarray, threshold: float, cfg: EventConfig
+                         ) -> list[tuple[float, float]]:
+    """Original loop implementation (audit-baseline); kept only to test `detections`."""
     active = smooth(p, cfg.smoothing_windows) >= threshold
     events: list[list[float]] = []
     for t, a in zip(starts_s, active, strict=True):
@@ -119,8 +145,12 @@ def detections(starts_s: np.ndarray, p: np.ndarray, threshold: float, cfg: Event
     return out
 
 
-def match_events(true: list[tuple[float, float]], pred: list[tuple[float, float]], cfg: EventConfig) -> dict:
+def match_events(true: list[tuple[float, float]], pred: list[tuple[float, float]], cfg: EventConfig,
+                 ignored: list[tuple[float, float]] | None = None) -> dict:
+    """`ignored` seizures (outside the evaluable time, prereg A1) are neither counted nor allowed
+    to turn an overlapping detection into a false alarm."""
     ext = [(s - cfg.tol_pre_s, e + cfg.tol_post_s) for s, e in true]
+    ext_all = ext + [(s - cfg.tol_pre_s, e + cfg.tol_post_s) for s, e in (ignored or [])]
 
     def hits(a, b):
         return a[0] < b[1] and b[0] < a[1]
@@ -131,9 +161,12 @@ def match_events(true: list[tuple[float, float]], pred: list[tuple[float, float]
         if overlapping:
             detected += 1
             latencies.append(min(p[0] for p in overlapping) - s)
-    false_alarms = sum(1 for p in pred if not any(hits(p, xs) for xs in ext))
+    false_alarms = sum(1 for p in pred if not any(hits(p, xs) for xs in ext_all))
+    # detections touching only ignored seizures are neither true nor false: left out of precision
+    only_ignored = sum(1 for p in pred if not any(hits(p, xs) for xs in ext)
+                       and any(hits(p, xs) for xs in ext_all))
     return {"n_seizures": len(true), "detected": detected, "false_alarms": false_alarms,
-            "n_detections": len(pred), "latencies_s": latencies}
+            "n_detections": len(pred) - only_ignored, "latencies_s": latencies}
 
 
 @dataclass
@@ -145,13 +178,14 @@ class RecordingPrediction:
     labels: np.ndarray
     seizures: list[tuple[float, float]]
     duration_s: float
+    ignored_seizures: list[tuple[float, float]] = field(default_factory=list)
 
 
 def event_metrics(recs: list[RecordingPrediction], threshold: float, cfg: EventConfig) -> dict:
     tot = {"n_seizures": 0, "detected": 0, "false_alarms": 0, "n_detections": 0, "hours": 0.0}
     lat: list[float] = []
     for r in recs:
-        m = match_events(r.seizures, detections(r.starts_s, r.probs, threshold, cfg), cfg)
+        m = match_events(r.seizures, detections(r.starts_s, r.probs, threshold, cfg), cfg, r.ignored_seizures)
         for k in ("n_seizures", "detected", "false_alarms", "n_detections"):
             tot[k] += m[k]
         tot["hours"] += r.duration_s / 3600
@@ -164,9 +198,11 @@ def event_metrics(recs: list[RecordingPrediction], threshold: float, cfg: EventC
             "median_latency_s": float(np.median(lat)) if lat else float("nan")}
 
 
-# 0.05 ... 0.95 in steps of 0.05, then 0.97 / 0.98 / 0.99. The baseline (v5) used a grid
-# ending at 0.95 and picked 0.90-0.95 in every fold, i.e. it was limited by the grid.
-THRESHOLD_GRID = np.round(np.r_[np.arange(0.05, 0.951, 0.05), 0.97, 0.98, 0.99], 2)
+# Preregistration §3 (v1.0): 0.05 ... 0.95 in steps of 0.05, then 1 - 10^-k for
+# k = 1.5, 2, 2.5, 3, 3.5, 4. History: v5 ended at 0.95, v6 at 0.99 (both saturated, audit §8).
+GRID_K = (1.5, 2.0, 2.5, 3.0, 3.5, 4.0)
+THRESHOLD_GRID = np.r_[np.round(np.arange(0.05, 0.951, 0.05), 2), 1.0 - 10.0 ** -np.asarray(GRID_K)]
+LEGACY_GRID_V6 = np.round(np.r_[np.arange(0.05, 0.951, 0.05), 0.97, 0.98, 0.99], 2)
 
 
 def select_threshold(recs: list[RecordingPrediction], cfg: EventConfig,
@@ -209,3 +245,41 @@ def evaluate(recs: list[RecordingPrediction], threshold: float, cfg: EventConfig
         out["per_subject"][subj] = {"window": window_metrics(ys, ps, threshold),
                                     "event": event_metrics(rs, threshold, cfg)}
     return out
+
+
+# ----------------------------------------------------------------------------- evaluable time (prereg A1)
+def restrict_to_evaluable(recs: list[RecordingPrediction], from_s: float) -> list[RecordingPrediction]:
+    """Keep only windows whose target starts at or after `from_s` (causal models give no score
+    before their running baseline exists). A seizure lying entirely before `from_s` is moved to
+    `ignored_seizures`; a seizure that ends after `from_s` is kept (and listed by
+    `excluded_time_report` as partially scored). Hours are counted from `from_s` on."""
+    from dataclasses import replace
+
+    if not from_s:
+        return recs
+    out = []
+    for r in recs:
+        keep = np.asarray(r.starts_s) >= from_s
+        out.append(replace(
+            r, starts_s=np.asarray(r.starts_s)[keep], probs=np.asarray(r.probs)[keep],
+            labels=np.asarray(r.labels)[keep],
+            seizures=[(a, b) for a, b in r.seizures if b > from_s],
+            ignored_seizures=list(r.ignored_seizures) + [(a, b) for a, b in r.seizures if b <= from_s],
+            duration_s=max(0.0, r.duration_s - from_s)))
+    return out
+
+
+def excluded_time_report(recs: list[RecordingPrediction], from_s: float) -> dict:
+    """Seizures and hours outside the evaluable time, pooled and per subject."""
+    rows: dict[str, dict] = {}
+    for r in recs:
+        d = rows.setdefault(r.subject, {"excluded_seizures": 0, "partial_seizures": 0, "excluded_hours": 0.0,
+                                        "seizures": 0, "hours": 0.0})
+        d["seizures"] += len(r.seizures)
+        d["hours"] += r.duration_s / 3600
+        d["excluded_hours"] += min(from_s, r.duration_s) / 3600
+        d["excluded_seizures"] += sum(1 for _, b in r.seizures if b <= from_s)
+        d["partial_seizures"] += sum(1 for a, b in r.seizures if a < from_s < b)
+    total = {k: sum(v[k] for v in rows.values()) for k in
+             ("excluded_seizures", "partial_seizures", "excluded_hours", "seizures", "hours")}
+    return {"from_s": from_s, "total": total, "per_subject": rows}

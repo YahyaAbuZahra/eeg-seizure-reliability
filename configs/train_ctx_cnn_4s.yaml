@@ -1,0 +1,54 @@
+# =============================================================================
+# Revision (prereg v1.1/1.2) — ctx_cnn_4s: conv encoder only, 4 s input (C2, C5)
+# TF optimiser set; everything else identical to configs/train_ctx_transformer.yaml.
+# =============================================================================
+
+run_name: ctxcnn4s_aug_bp0.5-45
+seed: 42
+torch_threads: 8
+
+data:
+  preprocess_tag: bp0.5-45
+  splits: configs/splits/subject_k5_seed42.json
+  window_s: 4.0             # labelled target (identical to the other models)
+  label_overlap: 0.5
+  clip: 20.0
+
+sampling:
+  positives_per_epoch: 3000 # v13 — each sample is 15x longer; fewer per epoch keeps an epoch ~same time
+  negative_ratio: 5
+  subject_balanced: true
+
+augment:                    # identical to the aug run (ADR 0007), applied to the whole 60 s input
+  p_channel_drop: 0.5
+  max_channels_dropped: 6
+  p_region_drop: 0.25
+  p_band_noise: 0.5
+  band_noise_hz: [13.0, 45.0]
+  snr_db_range: [0.0, 20.0]
+  noise_channel_fraction: [0.2, 1.0]
+
+model:
+  name: ctx_cnn
+  params:
+    target_s: 4.0           # must equal data.window_s: the head pools the central 4 s tokens
+
+optim:
+  lr: 3.0e-4                # v13 — Transformer: lower LR + AdamW-style decay
+  weight_decay: 1.0e-2
+  batch_size: 128           # v13 — 60 s inputs
+  max_epochs: 30
+  patience: 6
+  grad_clip: 1.0           # v13 — gradient-norm clipping (standard for Transformers)
+  amp: bf16
+
+eval:
+  val_step_s: 4.0           # v13 — validation during training (speed)
+  test_step_s: 1.0          # unchanged: thresholds + test on the same 1 s grid as every model
+  batch_size: 256           # v13 — 60 s inputs
+  smoothing_windows: 3
+  merge_gap_s: 10.0
+  min_event_s: 0.0
+  max_event_s: 300.0
+  tolerance_pre_s: 30.0
+  tolerance_post_s: 60.0

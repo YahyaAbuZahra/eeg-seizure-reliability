@@ -19,9 +19,9 @@ import torch
 
 from ..data.processed import ProcessedDataset
 from ..data.windows import Recording, RecordingStore, input_samples
-from ..evaluation.metrics import evaluate
+from ..evaluation.metrics import evaluate, restrict_to_evaluable
 from ..models import build_model
-from ..training.train import event_config, predict
+from ..training.train import data_options, event_config, predict
 from .perturbations import apply, condition_name
 
 
@@ -43,24 +43,30 @@ def load_fold_model(fold_dir: Path, cfg: dict, n_ch: int, n_win: int, sfreq: flo
 
 
 def run_stress_fold(cfg: dict, stress_cfg: dict, fold_dir: Path, processed_root: Path, out_dir: Path,
-                    device: str, log: logging.Logger) -> pd.DataFrame:
+                    device: str, log: logging.Logger, subjects: list[str] | None = None,
+                    threshold: float | None = None) -> pd.DataFrame:
+    """`subjects` defaults to the fold's test subjects (CHB-MIT); for external data (Siena) pass all
+    subjects. `threshold` defaults to the fold's saved validation threshold; the revision passes the
+    Phase-1 re-selected threshold. Metrics use the evaluable time only (causal models, prereg A1)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     dev = torch.device(device if (device == "cpu" or torch.cuda.is_available()) else "cpu")
     meta = json.loads((fold_dir / "metrics.json").read_text())
     fold_def = json.loads((fold_dir / "config.json").read_text())["fold"]
-    threshold = meta["threshold"]
+    threshold = meta["threshold"] if threshold is None else float(threshold)
     d, ev = cfg["data"], cfg["eval"]
+    opt = data_options(d)
 
     ds = ProcessedDataset.load(processed_root)
-    store = RecordingStore(ds, fold_def["test"], clip=d["clip"])
+    store = RecordingStore(ds, subjects if subjects is not None else fold_def["test"], clip=d["clip"],
+                           normalisation=opt["normalisation"])
     channels = ds.channels
     first = store.recordings[0]
     n_win = int(round(d["window_s"] * first.sfreq))
     model = load_fold_model(fold_dir, cfg, first.x.shape[0], n_win, first.sfreq, dev)
     ecfg = event_config(cfg)
     amp = cfg["optim"].get("amp") == "bf16"
-    log.info("fold %s | test %s | threshold %.2f | %d conditions",
-             fold_def["fold"], fold_def["test"], threshold, len(stress_cfg["conditions"]))
+    log.info("fold %s | subjects %s | threshold %.6g | %d conditions", fold_def["fold"],
+             subjects if subjects is not None else fold_def["test"], threshold, len(stress_cfg["conditions"]))
 
     rows, subj_rows = [], []
     for ci, cond in enumerate(stress_cfg["conditions"]):
@@ -70,7 +76,8 @@ def run_stress_fold(cfg: dict, stress_cfg: dict, fold_dir: Path, processed_root:
                                r.seizures) for r in store.recordings]
         preds = predict(model, _ListStore(perturbed), list(range(len(perturbed))), d["window_s"],
                         stress_cfg["step_s"], d["label_overlap"], dev, ev["batch_size"], amp,
-                        d.get("context_s"))
+                        opt["context_s"], opt["align"])
+        preds = restrict_to_evaluable(preds, opt["evaluable_from_s"])
         m = evaluate(preds, threshold, ecfg)
         name = condition_name(cond)
         rows.append({"fold": fold_def["fold"], "condition": name, "kind": cond["kind"],
@@ -82,8 +89,12 @@ def run_stress_fold(cfg: dict, stress_cfg: dict, fold_dir: Path, processed_root:
         for subj, sm in m["per_subject"].items():
             subj_rows.append({"fold": fold_def["fold"], "condition": name, "subject": subj,
                               "window_auroc": sm["window"]["auroc"],
+                              "window_auprc": sm["window"]["auprc"],
                               "sensitivity": sm["event"]["sensitivity"],
-                              "fp_per_hour": sm["event"]["fp_per_hour"]})
+                              "fp_per_hour": sm["event"]["fp_per_hour"],
+                              "event_f1": sm["event"]["f1"],
+                              "n_seizures": sm["event"]["n_seizures"],
+                              "detected": sm["event"]["detected"]})
         log.info("  %-45s AUROC %.3f | sens %.2f | FP/h %.2f | %.0f s", name, rows[-1]["window_auroc"],
                  rows[-1]["sensitivity"], rows[-1]["fp_per_hour"], time.time() - t0)
         del perturbed

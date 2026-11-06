@@ -12,6 +12,11 @@ evaluated and stress-tested identically.
     1x1     project to d_model, add fixed sinusoidal positions
     encoder L pre-norm Transformer layers (global self-attention over the whole context)
     head    [mean of the central target tokens ; mean of all tokens] -> MLP -> logit
+
+Variants used by the preregistered ablations (v1.1/1.2):
+    transformer=False      `ctx_cnn` — same conv encoder and head, no positional encoding / Transformer
+    target_align="end"     causal models — the target is the LAST `target_s` of the input, so the
+                           head pools the final tokens (past-only context)
 """
 
 from __future__ import annotations
@@ -47,16 +52,23 @@ def _sinusoids(n: int, d: int, device, dtype) -> torch.Tensor:
 class CtxTransformer(nn.Module):
     def __init__(self, n_channels: int, n_samples: int, sfreq: float, target_s: float = 4.0,
                  widths=(64, 96, 128, 160, 192, 256), d_model: int = 256, heads: int = 4, layers: int = 4,
-                 ff: int = 512, dropout: float = 0.1, head_dropout: float = 0.3):
+                 ff: int = 512, dropout: float = 0.1, head_dropout: float = 0.3,
+                 transformer: bool = True, target_align: str = "centre"):
         super().__init__()
+        if target_align not in ("centre", "end"):
+            raise ValueError(f"unknown target_align '{target_align}'")
         self.target_frac = min(1.0, target_s * sfreq / n_samples)
+        self.target_align = target_align
+        self.use_transformer = transformer
         self.stem = nn.Sequential(nn.Conv1d(n_channels, widths[0], 7, stride=2, padding=3, bias=False),
                                   nn.BatchNorm1d(widths[0]), nn.GELU())
         self.blocks = nn.Sequential(*[_ResBlock(a, b) for a, b in zip(widths[:-1], widths[1:], strict=True)])
         self.proj = nn.Conv1d(widths[-1], d_model, 1)
         layer = nn.TransformerEncoderLayer(d_model, heads, ff, dropout, activation="gelu", batch_first=True,
                                            norm_first=True)
-        self.encoder = nn.TransformerEncoder(layer, layers, enable_nested_tensor=False)
+        self.encoder = (
+            nn.TransformerEncoder(layer, layers, enable_nested_tensor=False) if transformer else None
+        )
         self.norm = nn.LayerNorm(d_model)
         self.head = nn.Sequential(nn.Linear(2 * d_model, 64), nn.GELU(), nn.Dropout(head_dropout),
                                   nn.Linear(64, 1))
@@ -64,9 +76,10 @@ class CtxTransformer(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:              # x: [B, C, T]
         h = self.proj(self.blocks(self.stem(x))).transpose(1, 2)    # [B, N, d]
         n = h.shape[1]
-        h = h + _sinusoids(n, h.shape[2], h.device, h.dtype)
-        h = self.norm(self.encoder(h))
+        if self.use_transformer:
+            h = self.encoder(h + _sinusoids(n, h.shape[2], h.device, h.dtype))
+        h = self.norm(h)
         k = max(1, round(n * self.target_frac))
-        a = (n - k) // 2
+        a = (n - k) // 2 if self.target_align == "centre" else n - k
         centre, whole = h[:, a:a + k].mean(dim=1), h.mean(dim=1)
         return self.head(torch.cat([centre, whole], dim=-1)).squeeze(-1)   # logits [B]

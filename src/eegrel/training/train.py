@@ -44,6 +44,7 @@ from ..evaluation.metrics import (
     auprc,
     auroc,
     evaluate,
+    restrict_to_evaluable,
     select_threshold,
     threshold_curve,
 )
@@ -58,6 +59,17 @@ def set_seed(seed: int) -> None:
     np.random.seed(seed)
     torch.manual_seed(seed)
     torch.cuda.manual_seed_all(seed)
+
+
+class NonFiniteLossError(RuntimeError):
+    """Gate c of the revision pipeline: training produced a NaN / inf loss."""
+
+
+def data_options(d: dict) -> dict:
+    """Per-run data options with backwards-compatible defaults (legacy configs have none)."""
+    return {"context_s": d.get("context_s"), "align": d.get("context_align", "centre"),
+            "normalisation": d.get("normalisation", "recording"),
+            "evaluable_from_s": float(d.get("evaluable_from_s", 0.0))}
 
 
 def event_config(cfg: dict) -> EventConfig:
@@ -77,17 +89,18 @@ def _autocast(device: torch.device, enabled: bool):
 @torch.inference_mode()
 def predict(model: nn.Module, store: RecordingStore, rec_ids: list[int], win_s: float, step_s: float,
             overlap: float, device: torch.device, batch_size: int, amp: bool,
-            context_s: float | None = None) -> list[RecordingPrediction]:
+            context_s: float | None = None, align: str = "centre") -> list[RecordingPrediction]:
     """Sliding-window probabilities. Windows (and labels) are always `win_s` long; with `context_s`
-    the model additionally sees the surrounding signal, centred on each window."""
+    the model additionally sees the surrounding signal, centred on each window (align "centre")
+    or only the preceding signal (align "end", causal models)."""
     model.eval()
     out = []
     for i in rec_ids:
         r = store.recordings[i]
         n_win, n_step = int(round(win_s * r.sfreq)), int(round(step_s * r.sfreq))
-        n_in = input_samples({"window_s": win_s, "context_s": context_s}, r.sfreq)
+        n_in = input_samples({"window_s": win_s, "context_s": context_s, "context_align": align}, r.sfreq)
         starts = sliding_starts(r.x.shape[1], n_win, n_step)
-        view = sliding_view(pad_for_context(r.x, n_win, n_in), n_in, n_step)[:len(starts)]
+        view = sliding_view(pad_for_context(r.x, n_win, n_in, align), n_in, n_step)[:len(starts)]
         probs = np.empty(len(starts), dtype=np.float32)
         for a in range(0, len(starts), batch_size):
             xb = torch.from_numpy(np.ascontiguousarray(view[a:a + batch_size])).to(device, non_blocking=True)
@@ -147,13 +160,14 @@ def train_fold(cfg: dict, splits: dict, fold: int, processed_root: Path, out_dir
     # ---- data
     t0 = time.time()
     ds = ProcessedDataset.load(processed_root)
-    store = RecordingStore(ds, train_s + val_s + test_s, clip=d["clip"])
+    opt_d = data_options(d)
+    store = RecordingStore(ds, train_s + val_s + test_s, clip=d["clip"], normalisation=opt_d["normalisation"])
     val_ids, test_ids = store.by_subject(val_s), store.by_subject(test_s)
     first = store.recordings[0]
     n_ch, sf = first.x.shape[0], first.sfreq
     n_win = int(round(d["window_s"] * sf))
     n_in = input_samples(d, sf)                   # = n_win unless the model uses context
-    ctx_s = d.get("context_s")
+    ctx_s, align, from_s = opt_d["context_s"], opt_d["align"], opt_d["evaluable_from_s"]
     log.info("loaded %d recordings in %.0f s", len(store.recordings), time.time() - t0)
 
     # ---- model
@@ -176,13 +190,13 @@ def train_fold(cfg: dict, splits: dict, fold: int, processed_root: Path, out_dir
     for epoch in range(1, o["max_epochs"] + 1):
         t_ep = time.time()
         idx = sample_epoch(store, train_s, d["window_s"], d["label_overlap"], s["positives_per_epoch"],
-                           s["negative_ratio"], s["subject_balanced"], rng)
+                           s["negative_ratio"], s["subject_balanced"], rng, min_start_s=from_s)
         model.train()
         losses = []
         for a in range(0, len(idx.rec), o["batch_size"]):
             sl = slice(a, a + o["batch_size"])
             pairs = zip(idx.rec[sl], idx.start[sl], strict=True)
-            xb = np.stack([store.window(r, st, n_win, n_in) for r, st in pairs])
+            xb = np.stack([store.window(r, st, n_win, n_in, align) for r, st in pairs])
             if aug.enabled:
                 xb = augment_batch(xb, sf, aug, aug_rng, regions)
             xb = torch.from_numpy(xb).to(dev)
@@ -191,14 +205,17 @@ def train_fold(cfg: dict, splits: dict, fold: int, processed_root: Path, out_dir
             with _autocast(dev, amp):
                 logits = model(xb)
             loss = loss_fn(logits.float(), yb)
+            if not torch.isfinite(loss):
+                raise NonFiniteLossError(f"fold {fold} epoch {epoch}: loss = {loss.item()}")
             loss.backward()
             if o.get("grad_clip"):                                 # optional (Transformer runs)
                 nn.utils.clip_grad_norm_(model.parameters(), o["grad_clip"])
             opt.step()
             losses.append(loss.item())
 
-        val = predict(model, store, val_ids, d["window_s"], ev["val_step_s"], d["label_overlap"],
-                      dev, ev["batch_size"], amp, ctx_s)
+        raw_val = predict(model, store, val_ids, d["window_s"], ev["val_step_s"], d["label_overlap"], dev,
+                          ev["batch_size"], amp, ctx_s, align)
+        val = restrict_to_evaluable(raw_val, from_s)
         y = np.concatenate([p.labels for p in val])
         p = np.concatenate([p.probs for p in val])
         v_auprc, v_auroc = auprc(y, p), auroc(y, p)
@@ -223,18 +240,23 @@ def train_fold(cfg: dict, splits: dict, fold: int, processed_root: Path, out_dir
     # ---- final evaluation with the best model
     model.load_state_dict(best_state)
     ecfg = event_config(cfg)
-    val = predict(model, store, val_ids, d["window_s"], ev["test_step_s"], d["label_overlap"],
-                  dev, ev["batch_size"], amp, ctx_s)
+    # predictions are SAVED unmasked; thresholds / metrics use the evaluable time only (prereg A1)
+    val_all = predict(model, store, val_ids, d["window_s"], ev["test_step_s"], d["label_overlap"],
+                      dev, ev["batch_size"], amp, ctx_s, align)
+    val = restrict_to_evaluable(val_all, from_s)
     threshold, _ = select_threshold(val, ecfg)
     curve = threshold_curve(val, ecfg)
     curve.to_csv(out_dir / "threshold_curve.csv", index=False)
     at_edge = threshold >= float(curve["threshold"].max())
     if at_edge:
-        log.warning("threshold %.2f is at the top of the grid — the model may be over-confident", threshold)
-    test = predict(model, store, test_ids, d["window_s"], ev["test_step_s"], d["label_overlap"],
-                   dev, ev["batch_size"], amp, ctx_s)
-    save_predictions(out_dir / "predictions_val.npz", val)
-    save_predictions(out_dir / "predictions_test.npz", test)
+        log.warning("threshold %.6g is at the top of the grid — the model may be over-confident", threshold)
+    test_all = predict(model, store, test_ids, d["window_s"], ev["test_step_s"], d["label_overlap"],
+                       dev, ev["batch_size"], amp, ctx_s, align)
+    test = restrict_to_evaluable(test_all, from_s)
+    save_predictions(out_dir / "predictions_val.npz", val_all)
+    save_predictions(out_dir / "predictions_test.npz", test_all)
+    if any(len(p.probs) == 0 for p in test_all) or not test_all:
+        raise RuntimeError(f"fold {fold}: a test recording produced no predictions")
 
     metrics = {"fold": fold, "model": cfg["model"]["name"], "n_parameters": n_params,
                "best_epoch": best_epoch,
@@ -245,7 +267,7 @@ def train_fold(cfg: dict, splits: dict, fold: int, processed_root: Path, out_dir
     _per_subject_table(metrics["test"]).assign(fold=fold).to_csv(out_dir / "per_subject.csv", index=False)
 
     te = metrics["test"]["event"]
-    log.info("TEST fold %d | threshold %.2f | seizures %d/%d detected | FP/h %.2f | event F1 %.3f | "
+    log.info("TEST fold %d | threshold %.6g | seizures %d/%d detected | FP/h %.2f | event F1 %.3f | "
              "window AUROC %.3f", fold, threshold, te["detected"], te["n_seizures"], te["fp_per_hour"],
              te["f1"], metrics["test"]["window"]["auroc"])
     return metrics

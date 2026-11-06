@@ -110,6 +110,33 @@ stress tests and explanations; only the model input differs.
 | `configs/splits/subject_k5_seed42.json` | `9210724fe059d10c2f4435d3b1ed56cdbfdbad178dd612899f604d970d8c976e` |
 | `audit/snapshots/snapshot_20261029T055342Z.json` (results of the 5 legacy runs) | `ae5d4d88a8da50fb3324ceee98e30a74d75f38d516ab5cde0692ab04a57eb458` |
 
+## Revision pipeline (prereg v1.2, phases 1–5 + independent verification)
+
+One command runs everything the preregistration (`docs/preregistration.md`, v1.2) asks for, from the
+commit tagged `paper-v1`:
+
+```bash
+tmux new -s revision
+GPUS=4,5 bash scripts/run_revision.sh          # TUAR_DIR=/path/to/tuar optional, never downloaded
+bash scripts/run_revision.sh --estimate-only    # wall-time estimate only
+```
+
+- **Phases:** 1 legacy re-thresholding → 2/3 training (12 models × 3 seeds × 5 folds) → common
+  threshold grid and rescoring → 4 stress tests and IG (all seeds) → 5 Siena (download, gate f,
+  preprocessing, prediction, rescoring, stress), F5, optional TUAR → statistics/tables →
+  `scripts/verify_independent.py` → `results/revision_package.tar.gz` (+ `.sha256`).
+- **GPUs:** only GPUs with no foreign process and enough free memory are used; each job is pinned
+  with `CUDA_VISIBLE_DEVICES`. `GPUS=` restricts the candidates.
+- **Resume:** each job writes `results/revision/state/markers/<job>.done` (tied to the commit) and its
+  own log in `logs/revision/`. Re-running the same command continues where it stopped (training at
+  fold level).
+- **Gates that stop the run:** a) dirty tree / HEAD ≠ `paper-v1` / failing tests; b) threshold still at a
+  grid boundary after extension; c) non-finite loss, fold without predictions, missing checkpoint;
+  e) > half of Siena recordings excluded; f) Siena signals before all Phase 2–3 checkpoints exist;
+  g) low disk. Gate d (seed-42 vs legacy AUROC differs by > 0.10) is only a flag.
+- **Progress:** `results/revision_progress.md` (phase, job, status, elapsed, ETA, flags).
+- Design notes: `docs/decisions/0010-revision-pipeline.md`.
+
 ## Research principles
 
 1. **Nothing is assumed.** Every fact about the data is measured by the audit.

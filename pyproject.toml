@@ -15,6 +15,7 @@ dependencies = [
   "mne>=1.7",
   "matplotlib>=3.8",
   "tqdm>=4.66",
+  "timescoring==0.0.7",  # official SzCORE scoring (prereg §5)
 ]
 
 [project.optional-dependencies]

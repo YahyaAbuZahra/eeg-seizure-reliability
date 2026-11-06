@@ -1,0 +1,112 @@
+#!/usr/bin/env python
+"""One step of the revision pipeline (called by scripts/revision_pipeline.py; can be run by hand).
+
+    python scripts/revision_job.py thresholds
+    python scripts/revision_job.py stress --model ctxtf_aug --seed 43 --fold 2 --dataset siena --gpu 5
+
+GPU steps take --gpu <physical index>; the process then sees only that GPU (pin_gpu).
+Exit codes: 0 ok, 1 error, 10 gate b (grid), 11 gate c (outputs), 12 gates e/f (Siena), 13 gate g (disk).
+"""
+
+import argparse
+import logging
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from eegrel.revision import jobs  # noqa: E402
+from eegrel.revision.grids import GridBoundaryError  # noqa: E402
+from eegrel.revision.pipeline import DiskSpaceError  # noqa: E402
+from eegrel.revision.siena import SienaGateError  # noqa: E402
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("rescore-legacy", "thresholds", "gate-d", "siena-preprocess", "f5", "analysis", "package"):
+        sub.add_parser(name)
+    p = sub.add_parser("rescore")
+    p.add_argument("--run", required=True)
+    p = sub.add_parser("causal-cache")
+    p.add_argument("--dataset", choices=["chb", "siena"], required=True)
+    for name in ("siena-predict", "stress"):
+        p = sub.add_parser(name)
+        p.add_argument("--model", required=True)
+        p.add_argument("--seed", type=int, required=True)
+        p.add_argument("--fold", type=int, required=True)
+        p.add_argument("--gpu", required=True)
+        if name == "stress":
+            p.add_argument("--dataset", choices=["chb", "siena"], required=True)
+    p = sub.add_parser("siena-rescore")
+    p.add_argument("--model", required=True)
+    p.add_argument("--seed", type=int, required=True)
+    p = sub.add_parser("explain")
+    p.add_argument("--run", required=True)
+    p.add_argument("--fold", type=int, required=True)
+    p.add_argument("--gpu", required=True)
+    p = sub.add_parser("tuar")
+    p.add_argument("--gpu", required=True)
+    a = ap.parse_args()
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s | %(levelname)-7s | %(message)s",
+        datefmt="%H:%M:%S",
+        stream=sys.stdout,
+    )
+    log = logging.getLogger("revision")
+    try:
+        if a.cmd == "rescore-legacy":
+            jobs.job_rescore_legacy(log)
+        elif a.cmd == "thresholds":
+            jobs.job_thresholds(log)
+        elif a.cmd == "rescore":
+            jobs.job_rescore(a.run, log)
+        elif a.cmd == "gate-d":
+            jobs.job_gate_d(log)
+        elif a.cmd == "causal-cache":
+            jobs.job_causal_cache(a.dataset, log)
+        elif a.cmd == "siena-preprocess":
+            jobs.job_siena_preprocess(log)
+        elif a.cmd == "siena-predict":
+            jobs.job_siena_predict(a.model, a.seed, a.fold, a.gpu, log)
+        elif a.cmd == "siena-rescore":
+            jobs.job_siena_rescore(a.model, a.seed, log)
+        elif a.cmd == "stress":
+            jobs.job_stress(a.model, a.seed, a.fold, a.gpu, a.dataset, log)
+        elif a.cmd == "explain":
+            jobs.job_explain(a.run, a.fold, a.gpu, log)
+        elif a.cmd == "f5":
+            jobs.job_f5(log)
+        elif a.cmd == "tuar":
+            import os
+
+            from eegrel.revision.tuar import run_tuar
+
+            run_tuar(Path(os.environ["TUAR_DIR"]), a.gpu, jobs.REV / "tuar", log)
+        elif a.cmd == "analysis":
+            from eegrel.revision.analysis import run_analysis
+
+            run_analysis(log)
+        elif a.cmd == "package":
+            from eegrel.revision.package import job_package
+
+            job_package(log)
+    except GridBoundaryError as exc:
+        log.error("GridBoundaryError (gate b): %s", exc)
+        return 10
+    except jobs.MissingOutputError as exc:
+        log.error("MissingOutputError (gate c): %s", exc)
+        return 11
+    except SienaGateError as exc:
+        log.error("SienaGateError: %s", exc)
+        return 12
+    except DiskSpaceError as exc:
+        log.error("%s (gate g)", exc)
+        return 13
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

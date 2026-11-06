@@ -6,7 +6,13 @@ from .cnn1d import CNN1D
 from .ctx_transformer import CtxTransformer
 from .eegnet import EEGNet
 
-REGISTRY = {"cnn1d": CNN1D, "eegnet": EEGNet, "ctx_transformer": CtxTransformer}
+
+def _ctx_cnn(**kw):
+    """Conv encoder of CtxTransformer with the same head, without the Transformer (prereg C2/C4/C5)."""
+    return CtxTransformer(transformer=False, **kw)
+
+
+REGISTRY = {"cnn1d": CNN1D, "eegnet": EEGNet, "ctx_transformer": CtxTransformer, "ctx_cnn": _ctx_cnn}
 
 
 def build_model(name: str, n_channels: int, n_samples: int, sfreq: float, **params):

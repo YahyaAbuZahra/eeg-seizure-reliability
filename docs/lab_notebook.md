@@ -5,6 +5,23 @@ Newest entry on top.
 
 ---
 
+## 2026-11-06 — Revision pipeline (prereg v1.2) implemented
+
+**Done**
+- Prereg v1.2 (B1–B5) committed and tagged `prereg-v1.2` before any new code.
+- All remaining phases implemented as one resumable pipeline (`scripts/run_revision.sh`,
+  `src/eegrel/revision/`): common threshold grid with extension rule, rescoring (event, matched-FP,
+  SzCORE), statistics families F1–F5 with Holm, causal normalisation for the causal models,
+  context-length curve (4/16/30/60 s), Siena preprocessing behind gate f, stress tests and IG for all
+  seeds, F5 hard-subject analysis, optional TUAR, package with SHA-256 manifest.
+- Independent verification (`scripts/verify_independent.py`, no project imports).
+- End-to-end smoke test on synthetic data (`scripts/dev/smoke_revision.py`) passes all phases.
+
+**Next**
+- Run on g07 from tag `paper-v1`; return `results/revision_package.tar.gz` for the final report.
+
+---
+
 ## 2026-10-19 (late night) — EEGNet, run A, false-alarm timing, IG; reliability lab built
 
 **Results**

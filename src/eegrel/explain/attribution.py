@@ -51,6 +51,35 @@ def integrated_gradients(model: nn.Module, x: torch.Tensor, steps: int = 32,
     return attr.detach(), err.detach()
 
 
+def integrated_gradients_with_delta(model: nn.Module, x: torch.Tensor, steps: int = 32,
+                                    baseline: torch.Tensor | None = None
+                                    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Like `integrated_gradients`, also returning F(x) - F(baseline) for relative completeness."""
+    attr, err = integrated_gradients(model, x, steps, baseline)
+    base = torch.zeros_like(x) if baseline is None else baseline.detach().float().expand_as(x)
+    with torch.no_grad():
+        delta = (model(x.detach().float()) - model(base)).float()
+    return attr, err, delta
+
+
+def relative_completeness(err: np.ndarray, delta: np.ndarray, min_delta: float = 0.1) -> dict:
+    """Prereg §9: 95th percentile of |sum IG - dF| / |dF| over windows with |dF| >= min_delta."""
+    err, delta = np.asarray(err, float), np.asarray(delta, float)
+    ok = np.abs(delta) >= min_delta
+    rel = err[ok] / np.abs(delta[ok])
+    return {"p95_relative": float(np.percentile(rel, 95)) if ok.any() else float("nan"),
+            "median_relative": float(np.median(rel)) if ok.any() else float("nan"),
+            "n_used": int(ok.sum()), "n_excluded_small_delta": int((~ok).sum())}
+
+
+def lowpass_baseline(x: np.ndarray, sfreq: float, cutoff_hz: float = 4.0) -> np.ndarray:
+    """Prereg §9 second IG baseline: the input low-pass filtered at 4 Hz (Butterworth 4, zero phase)."""
+    from scipy import signal
+
+    sos = signal.butter(4, cutoff_hz, btype="lowpass", fs=sfreq, output="sos")
+    return signal.sosfiltfilt(sos, np.asarray(x, dtype=np.float64), axis=-1).astype(np.float32)
+
+
 def channel_importance(attr: np.ndarray) -> np.ndarray:
     """[B, C, T] -> [B, C], |A| summed over time, rows sum to 1."""
     imp = np.abs(attr).sum(axis=-1)

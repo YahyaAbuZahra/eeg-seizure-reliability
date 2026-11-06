@@ -1,5 +1,5 @@
 # One-word commands for every pipeline step.  Run `make help`.
-.PHONY: help check download verify audit audit-quick preprocess preprocess-quick explore splits train-quick train-all summarize stress-all stress-summary false-alarms explain-all compare calibrate app snapshot update test lint
+.PHONY: help check download verify audit audit-quick preprocess preprocess-quick explore splits train-quick train-all summarize stress-all stress-summary false-alarms explain-all compare calibrate app snapshot update revision revision-estimate revision-smoke test lint
 
 N_JOBS ?= 32
 GPU ?= 0
@@ -28,6 +28,9 @@ help:
 	@echo "make snapshot          compact results snapshot for the audit (step 16)"
 	@echo "make app               reliability lab web app (step 14) [GPU=5]; then forward port 8000"
 	@echo "make update            after unpacking a new version: tests + restart the lab [GPU=5]"
+	@echo "make revision          whole revision pipeline, resumable (run in tmux) [GPUS=4,5 TUAR_DIR=]"
+	@echo "make revision-estimate wall-time estimate of the revision pipeline"
+	@echo "make revision-smoke    end-to-end test on synthetic data, CPU [SMOKE_DIR=]"
 	@echo "make test              run unit tests"
 
 check:
@@ -94,6 +97,15 @@ snapshot:
 
 update:
 	bash scripts/update_server.sh $(GPU)
+
+revision:
+	bash scripts/run_revision.sh
+
+revision-estimate:
+	bash scripts/run_revision.sh --estimate-only
+
+revision-smoke:
+	python scripts/dev/smoke_revision.py $${SMOKE_DIR:-/tmp/eegrel_smoke}
 
 test:
 	CUDA_VISIBLE_DEVICES="" pytest -q

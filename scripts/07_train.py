@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from eegrel.config import PROJECT_ROOT, load_config  # noqa: E402
+from eegrel.config import PROJECT_ROOT, load_config, load_run_config  # noqa: E402
 from eegrel.gpu import pin_gpu  # noqa: E402
 from eegrel.provenance import DirtyTreeError, require_clean_tree, setup_logging, write_manifest  # noqa: E402
 from eegrel.training.train import train_fold  # noqa: E402
@@ -28,13 +28,14 @@ def main() -> None:
     ap.add_argument("--fold", type=int, required=True)
     ap.add_argument("--gpu", default="0", help="GPU index, or 'cpu'")
     ap.add_argument("--quick", action="store_true", help="tiny smoke test")
+    ap.add_argument("--seed", type=int, help="override the config seed; the run is named <run_name>_s<seed>")
     args = ap.parse_args()
     try:                                          # preregistration: results only from committed code
         git = require_clean_tree()
     except DirtyTreeError as exc:
         sys.exit(f"REFUSING TO TRAIN: {exc}")
 
-    cfg, ds_cfg = load_config(args.config), load_config(args.dataset_config)
+    cfg, ds_cfg = load_run_config(args.config, args.seed), load_config(args.dataset_config)
     splits = json.loads((PROJECT_ROOT / cfg["data"]["splits"]).read_text())
     run = cfg["run_name"] + ("_quick" if args.quick else "")
     out_dir = ds_cfg["paths"]["results"] / "runs" / run / f"fold_{args.fold}"
