@@ -39,6 +39,8 @@ GATES = [  # (pattern in the job log, gate)
     (r"DiskSpaceError", "g — free disk space below the safe margin"),
     (r"REFUSING TO TRAIN", "a — working tree is not clean"),
     (r"VerificationError", "independent verification failed"),
+    (r"FrozenOutputError|gate h:", "h — a frozen paper-v1 output differs from the returned package"),
+    (r"ReproductionError|gate i:", "i — legacy checkpoints do not reproduce their legacy predictions"),
 ]
 
 

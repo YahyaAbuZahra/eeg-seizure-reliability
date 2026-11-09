@@ -29,13 +29,15 @@ def main() -> None:
     ap.add_argument("--gpu", default="0", help="GPU index, or 'cpu'")
     ap.add_argument("--quick", action="store_true", help="tiny smoke test")
     ap.add_argument("--seed", type=int, help="override the config seed; the run is named <run_name>_s<seed>")
+    ap.add_argument("--replicate", type=int,
+                    help="same-seed replicate (prereg §11a D4); the run is named <run_name>_s<seed>r<n>")
     args = ap.parse_args()
     try:                                          # preregistration: results only from committed code
         git = require_clean_tree()
     except DirtyTreeError as exc:
         sys.exit(f"REFUSING TO TRAIN: {exc}")
 
-    cfg, ds_cfg = load_run_config(args.config, args.seed), load_config(args.dataset_config)
+    cfg, ds_cfg = load_run_config(args.config, args.seed, args.replicate), load_config(args.dataset_config)
     splits = json.loads((PROJECT_ROOT / cfg["data"]["splits"]).read_text())
     run = cfg["run_name"] + ("_quick" if args.quick else "")
     out_dir = ds_cfg["paths"]["results"] / "runs" / run / f"fold_{args.fold}"

@@ -55,3 +55,13 @@ Date: 2026-11-06 · Status: accepted · Evidence: supervisor change of plan; pre
   Finished jobs are not repeated.
 - Smoke mode and the fake-GPU switch exist in the code. Gate a and `run_revision.sh` stop them from
   affecting a real run.
+
+## Addendum (2026-11-09, prereg v1.3 §11a)
+After reading the `paper-v1` results, the supervisor asked for checks (D1–D7). They run as a second
+plan of the same runner (`scripts/run_addendum.sh`, `--plan addendum`) from tag `paper-v1.1`, with
+their own state, logs, progress file and package. The `paper-v1` outputs are inputs only: gate h
+compares every file the addendum reads with the returned package (byte-identical, or SHA-256 equal
+to `artefacts_sha256.csv` for large files), so a paper number can always be traced to either
+`paper-v1` or `paper-v1.1`. Gate i stops the addendum if the legacy checkpoints do not reproduce
+their legacy predictions with the current inference code.
+

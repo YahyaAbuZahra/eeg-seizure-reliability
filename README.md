@@ -137,6 +137,24 @@ bash scripts/run_revision.sh --estimate-only    # wall-time estimate only
 - **Progress:** `results/revision_progress.md` (phase, job, status, elapsed, ETA, flags).
 - Design notes: `docs/decisions/0010-revision-pipeline.md`.
 
+### Post-run addendum D1–D7 (prereg v1.3 §11a, tag `paper-v1.1`)
+
+Checks of the frozen `paper-v1` results requested by the supervisor; no `paper-v1` output is
+rewritten. Run after the revision pipeline, from tag `paper-v1.1`:
+
+```bash
+tmux new -s addendum
+bash scripts/run_addendum.sh            # ≈ 2–3 h; GPUS=… as above
+```
+
+- **Gate h:** every `paper-v1` output the addendum reads must equal the returned package
+  (SHA-256 `b165cbd7…`); **gate i:** the legacy checkpoints must reproduce their legacy predictions
+  (max |Δp| ≤ 1e-4).
+- D1 claim checks in the pipeline · D2 post-hoc mean-sign appendix · D3 legacy reproduction · D4
+  same-seed replicates (`ctxtf_aug` ×2, `cnn1d_aug` ×1) · D5 AUPRC without near-seizure windows
+  (independently verified) · D6 F5 without chb12 · D7 training curves.
+- Output: `results/revision/addendum/` and `results/addendum_package.tar.gz` (+ `.sha256`).
+
 ## Research principles
 
 1. **Nothing is assumed.** Every fact about the data is measured by the audit.

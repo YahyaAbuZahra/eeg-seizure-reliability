@@ -5,6 +5,24 @@ Newest entry on top.
 
 ---
 
+## 2026-11-09 — paper-v1 results reviewed; addendum D1–D7 prepared
+
+**Done**
+- paper-v1 run finished on g07 (37 h, ~1,000 jobs, 0 failed, no gate fired); package SHA-256
+  `b165cbd7…`; independent verification 6,698 checks, 0 failures. Final report written.
+- Main result: no primary comparison passes the claim rule; the single-seed ctxtf advantage does not
+  replicate. Six claims pass (AUPRC C1/C3, delta/theta/shuffle reliance, F5).
+- Supervisor: seed rule unchanged; claim checks into the pipeline; checks before writing (legacy
+  reproduction, same-seed replicates, AUPRC without near-seizure windows, F5 without chb12, training
+  curves). Prereg v1.3 (§11a) committed and tagged before the code.
+- Static diff v13 → paper-v1 for the ctxtf training path: no change at default options (model,
+  windowing, sampler, config identical); D3/D4 test this empirically.
+
+**Next**
+- Run the addendum on g07 from tag `paper-v1.1`; update the report; then write the manuscript (JNE).
+
+---
+
 ## 2026-11-06 — Revision pipeline (prereg v1.2) implemented
 
 **Done**

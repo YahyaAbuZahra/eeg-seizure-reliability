@@ -5,6 +5,7 @@ Normally started by scripts/run_revision.sh (which checks gate a first). Re-runn
 
     python scripts/revision_pipeline.py                  # run / resume
     python scripts/revision_pipeline.py --estimate-only  # print the wall-time estimate and exit
+    python scripts/revision_pipeline.py --plan addendum  # addendum D1-D7 (prereg v1.3, tag paper-v1.1)
 
 Environment: GPUS="4,5" (candidate GPUs; default all), GPUS_ALLOW_SHARED=1 (use the listed GPUs even
 if another user's process is on them), TUAR_DIR=/path/to/tuar (optional TUAR step), MIN_FREE_GB.
@@ -24,8 +25,12 @@ from eegrel.provenance import DirtyTreeError, require_clean_tree  # noqa: E402
 from eegrel.revision.gpus import free_at_start  # noqa: E402
 from eegrel.revision.jobs import DS, RESULTS  # noqa: E402
 from eegrel.revision.pipeline import PipelineError, Runner  # noqa: E402
-from eegrel.revision.plan import REV_STATE, build_phases  # noqa: E402
+from eegrel.revision.plan import ADD_STATE, REV_STATE, build_addendum_phases, build_phases  # noqa: E402
 
+PLANS = {  # plan -> (tag HEAD must carry, state dir, log sub-folder, progress file, package)
+    "revision": ("paper-v1", REV_STATE, "revision", "revision_progress.md", "revision_package.tar.gz"),
+    "addendum": ("paper-v1.1", ADD_STATE, "addendum", "addendum_progress.md", "addendum_package.tar.gz"),
+}
 TAG = "paper-v1"
 
 
@@ -54,8 +59,11 @@ def main() -> int:
     ap.add_argument("--estimate-only", action="store_true")
     ap.add_argument("--max-jobs-per-gpu", type=int, default=int(os.environ.get("MAX_JOBS_PER_GPU", 3)))
     ap.add_argument("--max-cpu-jobs", type=int, default=int(os.environ.get("MAX_CPU_JOBS", 4)))
+    ap.add_argument("--plan", choices=sorted(PLANS), default="revision")
     ap.add_argument("--no-gate-a", action="store_true", help=argparse.SUPPRESS)  # tests only
     a = ap.parse_args()
+    global TAG
+    TAG, state_dir, log_sub, progress_name, package_name = PLANS[a.plan]
     # SIGTERM / SIGHUP (kill, SSH dropped outside tmux) -> same clean stop as Ctrl-C: running jobs are
     # terminated and marked pending, so a re-run never finds orphan jobs writing the same outputs.
     for sig in (signal.SIGTERM, signal.SIGHUP):
@@ -64,15 +72,15 @@ def main() -> int:
     commit = "test" if a.no_gate_a else gate_a()
     runner = Runner(
         root=PROJECT_ROOT,
-        state_dir=REV_STATE,
-        log_dir=DS["paths"]["logs"] / "revision",
-        progress_path=RESULTS / "revision_progress.md",
+        state_dir=state_dir,
+        log_dir=DS["paths"]["logs"] / log_sub,
+        progress_path=RESULTS / progress_name,
         commit=commit,
         max_jobs_per_gpu=a.max_jobs_per_gpu,
         max_cpu_jobs=a.max_cpu_jobs,
         min_free_gb=float(os.environ.get("MIN_FREE_GB", 30)),
     )
-    runner.phases = build_phases()
+    runner.phases = build_phases() if a.plan == "revision" else build_addendum_phases()
     fake = os.environ.get("EEGREL_FAKE_GPUS", "")
     if fake and a.no_gate_a:  # local end-to-end test only
         from eegrel.revision.gpus import GPU
@@ -113,7 +121,7 @@ def main() -> int:
     except KeyboardInterrupt:
         print("\nInterrupted. Re-run the same command to resume.", file=sys.stderr)
         return 130
-    print(f"\nALL PHASES DONE. Package: {RESULTS / 'revision_package.tar.gz'} (+ .sha256)", flush=True)
+    print(f"\nALL PHASES DONE. Package: {RESULTS / package_name} (+ .sha256)", flush=True)
     return 0
 
 

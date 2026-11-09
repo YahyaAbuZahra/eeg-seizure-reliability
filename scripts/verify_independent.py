@@ -396,6 +396,103 @@ def main() -> int:
     return 0
 
 
+# ----------------------------------------------------------------------------- addendum D5 (prereg v1.3)
+D5_MARGIN = 28.0  # a non-ictal window is dropped if [start - 28 s, start + 4 s + 28 s) overlaps a seizure
+
+
+def average_precision(y: np.ndarray, p: np.ndarray) -> float:
+    """Average precision coded anew: one step per distinct score, from the highest score down."""
+    y = np.asarray(y).astype(int)
+    if y.sum() == 0:
+        return float("nan")
+    scores, inv = np.unique(np.asarray(p, dtype=np.float64), return_inverse=True)
+    pos = np.bincount(inv, weights=y, minlength=len(scores))[::-1]
+    tot = np.bincount(inv, minlength=len(scores))[::-1]
+    tp, n = np.cumsum(pos), np.cumsum(tot)
+    keep = tot > 0
+    prec, rec = tp[keep] / n[keep], tp[keep] / y.sum()
+    return float(sum((r1 - r0) * pr for r0, r1, pr in zip(np.r_[0.0, rec[:-1]], rec, prec, strict=True)))
+
+
+def addendum_main() -> int:
+    """Recompute the D5 per-subject window AUPRC (CHB-MIT, 28 s margin) for C1 and C3."""
+    ds, pp = yml("configs/dataset.yaml"), yml("configs/preprocess.yaml")
+    results = ROOT / ds["paths"]["results"]
+    add = results / "revision" / "addendum"
+    ref = pd.read_csv(add / "tables" / "d5_per_subject_chb_28s.csv")
+    proc = ROOT / ds["paths"]["processed"] / pp["tag"]
+    sz = pd.read_csv(proc / "seizures.csv")
+    rows = []
+    for m, cfgp in MODELS.items():
+        cfg = yml(cfgp)
+        win = float(cfg["data"]["window_s"])
+        for s in SEEDS:
+            run = f"{cfg['run_name']}_s{s}"
+            acc: dict[str, list] = {}
+            for k in FOLDS:
+                z = np.load(results / "runs" / run / f"fold_{k}" / "predictions_test.npz")
+                cut = np.cumsum(z["lengths"])[:-1]
+                for f, subj, st, pr, lab in zip(
+                    z["files"],
+                    z["subjects"],
+                    np.split(z["starts_s"], cut),
+                    np.split(z["probs"], cut),
+                    np.split(z["labels"], cut),
+                    strict=True,
+                ):
+                    g = sz[sz["file"] == str(f)]
+                    drop = np.zeros(len(st), bool)
+                    for on, off in zip(g["start_s"].astype(float), g["end_s"].astype(float), strict=True):
+                        drop |= (st.astype(float) - D5_MARGIN < off) & (
+                            st.astype(float) + win + D5_MARGIN > on
+                        )
+                    keep = ~drop | (lab == 1)
+                    acc.setdefault(str(subj), []).append((lab[keep], pr[keep]))
+            for subj, parts in acc.items():
+                mine = average_precision(
+                    np.concatenate([q[0] for q in parts]), np.concatenate([q[1] for q in parts])
+                )
+                r = ref[(ref["model"] == m) & (ref["seed"] == s) & (ref["subject"] == subj)]
+                theirs = float(r["auprc"].iloc[0]) if len(r) else float("nan")
+                both_nan = np.isnan(mine) and np.isnan(theirs)
+                diff = 0.0 if both_nan else abs(mine - theirs)
+                rows.append(
+                    {
+                        "model": m,
+                        "seed": s,
+                        "subject": subj,
+                        "independent": mine,
+                        "pipeline": theirs,
+                        "diff": diff,
+                        "ok": bool(both_nan or diff <= TOL_WINDOW),
+                    }
+                )
+    t = pd.DataFrame(rows)
+    n_ref = len(ref)
+    out = add / "verification"
+    out.mkdir(parents=True, exist_ok=True)
+    t.to_csv(out / "d5_verification_table.csv", index=False)
+    summ = {
+        "n_checks": int(len(t)),
+        "n_failures": int((~t["ok"]).sum()),
+        "max_diff": float(t["diff"].max()),
+        "rows_in_pipeline_table": n_ref,
+        "rows_checked_cover_table": bool(len(t) == n_ref),
+    }
+    (out / "d5_summary.json").write_text(json.dumps(summ, indent=1))
+    print(json.dumps(summ, indent=1))
+    if summ["n_failures"] or not summ["rows_checked_cover_table"]:
+        raise VerificationError(f"VerificationError: D5 independent check failed — {summ}")
+    return 0
+
+
+if __name__ == "__main__" and "--addendum" in sys.argv:
+    try:
+        sys.exit(addendum_main())
+    except VerificationError as exc:
+        print(exc, file=sys.stderr)
+        sys.exit(14)
+
 if __name__ == "__main__":
     try:
         sys.exit(main())

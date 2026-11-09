@@ -5,7 +5,8 @@
     python scripts/revision_job.py stress --model ctxtf_aug --seed 43 --fold 2 --dataset siena --gpu 5
 
 GPU steps take --gpu <physical index>; the process then sees only that GPU (pin_gpu).
-Exit codes: 0 ok, 1 error, 10 gate b (grid), 11 gate c (outputs), 12 gates e/f (Siena), 13 gate g (disk).
+Exit codes: 0 ok, 1 error, 10 gate b (grid), 11 gate c (outputs), 12 gates e/f (Siena), 13 gate g (disk),
+15 gate h (frozen outputs changed), 16 gate i (legacy reproduction).
 """
 
 import argparse
@@ -19,6 +20,18 @@ from eegrel.revision import jobs  # noqa: E402
 from eegrel.revision.grids import GridBoundaryError  # noqa: E402
 from eegrel.revision.pipeline import DiskSpaceError  # noqa: E402
 from eegrel.revision.siena import SienaGateError  # noqa: E402
+
+ADDENDUM = {
+    "verify-frozen": "job_verify_frozen",
+    "legacy-repro": "job_legacy_repro",
+    "replicate-score": "job_replicate_score",
+    "claim-checks": "job_claim_checks",
+    "near-seizure-auprc": "job_near_seizure_auprc",
+    "f5-sensitivity": "job_f5_sensitivity",
+    "training-curves": "job_training_curves",
+    "addendum-report": "job_addendum_report",
+    "addendum-package": "job_addendum_package",
+}
 
 
 def main() -> int:
@@ -47,6 +60,17 @@ def main() -> int:
     p.add_argument("--gpu", required=True)
     p = sub.add_parser("tuar")
     p.add_argument("--gpu", required=True)
+    # post-run addendum D1-D7 (prereg v1.3 §11a)
+    for name in ("verify-frozen", "claim-checks", "near-seizure-auprc", "f5-sensitivity", "training-curves",
+                 "addendum-report", "addendum-package"):
+        sub.add_parser(name)
+    p = sub.add_parser("legacy-repro")
+    p.add_argument("--model", required=True)
+    p.add_argument("--fold", type=int, required=True)
+    p.add_argument("--gpu", required=True)
+    p = sub.add_parser("replicate-score")
+    p.add_argument("--model", required=True)
+    p.add_argument("--rep", type=int, required=True)
     a = ap.parse_args()
 
     logging.basicConfig(
@@ -93,6 +117,15 @@ def main() -> int:
             from eegrel.revision.package import job_package
 
             job_package(log)
+        elif a.cmd in ADDENDUM:
+            from eegrel.revision import addendum as ad
+
+            if a.cmd == "legacy-repro":
+                ad.job_legacy_repro(a.model, a.fold, a.gpu, log)
+            elif a.cmd == "replicate-score":
+                ad.job_replicate_score(a.model, a.rep, log)
+            else:
+                getattr(ad, ADDENDUM[a.cmd])(log)
     except GridBoundaryError as exc:
         log.error("GridBoundaryError (gate b): %s", exc)
         return 10
@@ -105,6 +138,11 @@ def main() -> int:
     except DiskSpaceError as exc:
         log.error("%s (gate g)", exc)
         return 13
+    except Exception as exc:  # addendum gates h / i carry their own names in the message
+        if type(exc).__name__ in ("FrozenOutputError", "ReproductionError"):
+            log.error("%s: %s", type(exc).__name__, exc)
+            return 15 if type(exc).__name__ == "FrozenOutputError" else 16
+        raise
     return 0
 
 

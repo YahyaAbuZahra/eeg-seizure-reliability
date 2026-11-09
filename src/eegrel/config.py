@@ -43,9 +43,13 @@ def config_hash(cfg: dict[str, Any]) -> str:
 SMOKE_ENV = "EEGREL_SMOKE"
 
 
-def load_run_config(path: str | Path, seed: int | None = None) -> dict[str, Any]:
+def load_run_config(
+    path: str | Path, seed: int | None = None, replicate: int | None = None
+) -> dict[str, Any]:
     """A training config, optionally re-seeded. A re-seeded run is named <run_name>_s<seed> so that
-    it never overwrites the legacy seed-42 run of the same config (prereg §4).
+    it never overwrites the legacy seed-42 run of the same config (prereg §4). A same-seed
+    replicate (prereg §11a, D4) is named <run_name>_s<seed>r<replicate>: identical config and seeds,
+    so it differs from <run_name>_s<seed> only by GPU non-determinism.
 
     EEGREL_SMOKE=1 (local end-to-end test of the pipeline ONLY; refused by scripts/run_revision.sh
     and recorded in every manifest through the config) shrinks training and the context models so
@@ -55,6 +59,10 @@ def load_run_config(path: str | Path, seed: int | None = None) -> dict[str, Any]
     cfg = load_config(path)
     if seed is not None:
         cfg = {**cfg, "seed": int(seed), "run_name": f"{cfg['run_name']}_s{int(seed)}"}
+    if replicate is not None:
+        if seed is None:
+            raise ValueError("a replicate needs an explicit seed")
+        cfg = {**cfg, "replicate": int(replicate), "run_name": f"{cfg['run_name']}r{int(replicate)}"}
     if os.environ.get(SMOKE_ENV) == "1":
         cfg = _smoke(cfg)
     return cfg

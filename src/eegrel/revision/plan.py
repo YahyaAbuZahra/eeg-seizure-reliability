@@ -291,3 +291,108 @@ def build_phases(env: dict | None = None) -> list[tuple[str, str, list[Job]]]:
 
 
 REV_STATE = REV / "state"
+
+
+# ----------------------------------------------------------------------------- addendum (prereg v1.3 §11a)
+ADD_STATE = REV / "addendum" / "state"
+
+
+def build_addendum_phases() -> list[tuple[str, str, list[Job]]]:
+    """D1–D7 on the frozen paper-v1 outputs. Order: gate h → D3 (gate i) → D4 training → D4
+    scoring + D1/D2/D5/D6/D7 → report → independent check of D5 → package."""
+    from .addendum import REPLICATES, replicate_run
+    from .runs import LEGACY
+
+    phases: list[tuple[str, str, list[Job]]] = []
+
+    def add(ph, title, jobs):
+        for j in jobs:
+            j.phase = ph
+        phases.append((ph, title, jobs))
+
+    add(
+        "h",
+        "Gate h — frozen paper-v1 outputs identical to the returned package",
+        [Job("h/verify-frozen", "", _j("verify-frozen"), est_min=20, kind="verify-frozen")],
+    )
+    add(
+        "D3",
+        "D3 — legacy checkpoints reproduce their legacy predictions (gate i)",
+        [
+            Job(
+                f"d3/{m}/f{k}",
+                "",
+                _j("legacy-repro", "--model", m, "--fold", str(k)),
+                gpu=True,
+                need_mb=(MODELS[m].gpu_gb if m in MODELS else 4) * 1024,
+                est_min=8 if m == "ctxtf_aug" else 3,
+                kind=f"d3:{m}",
+            )
+            for m in LEGACY
+            for k in FOLDS
+        ],
+    )
+    train = []
+    for m, rep in REPLICATES:
+        spec, run = MODELS[m], replicate_run(m, rep)
+        for k in FOLDS:
+            train.append(
+                Job(
+                    f"d4/train/{m}/r{rep}/f{k}",
+                    "",
+                    [
+                        PY,
+                        str(PROJECT_ROOT / "scripts" / "07_train.py"),
+                        "--config",
+                        spec.config,
+                        "--fold",
+                        str(k),
+                        "--seed",
+                        "42",
+                        "--replicate",
+                        str(rep),
+                    ],
+                    gpu=True,
+                    need_mb=spec.gpu_gb * 1024,
+                    est_min=spec.est_train_min,
+                    kind=f"train:{m}",
+                    disk_gb=1.0,
+                    outputs_ok=(lambda r=run, f=k: check_fold_outputs(r, f)),
+                )
+            )
+    add("D4", "D4 — same-seed replicate training (ctxtf_aug r1, r2; cnn1d_aug r1)", train)
+    add(
+        "D",
+        "D1/D2 claim checks, D4 scoring, D5 AUPRC without near-seizure windows, D6 F5 w/o chb12, D7 curves",
+        [
+            Job(
+                f"d4/score/{m}/r{rep}",
+                "",
+                _j("replicate-score", "--model", m, "--rep", str(rep)),
+                est_min=10,
+                kind="replicate-score",
+            )
+            for m, rep in REPLICATES
+        ]
+        + [
+            Job("d1/claim-checks", "", _j("claim-checks"), est_min=15, kind="claim-checks"),
+            Job("d5/near-seizure-auprc", "", _j("near-seizure-auprc"), est_min=30, kind="d5"),
+            Job("d6/f5-sensitivity", "", _j("f5-sensitivity"), est_min=10, kind="d6"),
+            Job("d7/training-curves", "", _j("training-curves"), est_min=5, kind="d7"),
+        ],
+    )
+    add("R", "Addendum report", [Job("addendum/report", "", _j("addendum-report"), est_min=10)])
+    add(
+        "V",
+        "Independent verification of D5 (no project code)",
+        [
+            Job(
+                "addendum/verify",
+                "",
+                [PY, str(PROJECT_ROOT / "scripts" / "verify_independent.py"), "--addendum"],
+                est_min=20,
+            )
+        ],
+    )
+    add("P", "Addendum package", [Job("addendum/package", "", _j("addendum-package"), est_min=5)])
+    return phases
