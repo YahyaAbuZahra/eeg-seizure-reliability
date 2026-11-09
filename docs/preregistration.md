@@ -1,8 +1,10 @@
 # Preregistration — revision after the technical audit (Phases 1–5)
 
-Version 1.2 · 2026-10-29 · Status: v1.0 (commit `a4494be`, tag `prereg-v1.0`) **approved by the
+Version 1.3 · 2026-11-09 · Status: v1.0 (commit `a4494be`, tag `prereg-v1.0`) **approved by the
 supervisor**; v1.1 adds amendments A1–A4 (tag `prereg-v1.1`); v1.2 adds amendments B1–B5 (tag
-`prereg-v1.2`). All were committed before any Phase 1–5 code or experiment. Any later change is recorded in the amendment log (§12) with its date,
+`prereg-v1.2`). All were committed before any Phase 1–5 code or experiment. v1.3 adds the
+post-run addendum D1–D7 (§11a, tag `prereg-v1.3`), decided by the supervisor after reading the
+`paper-v1` results and committed before any addendum code. Any later change is recorded in the amendment log (§12) with its date,
 reason and the commit that introduced it. Nothing in this document may be edited silently.
 
 ---
@@ -342,6 +344,73 @@ segments vs clean background, per model. If it is not done, every EMG claim is r
   - stress table with significance;
   - IG with completeness statistics.
 
+## 11a. Post-run addendum D1–D7 (v1.3, 2026-11-09)
+
+**Status and honesty.** Unlike §1–§10, this section was written **after** the `paper-v1` results
+were seen (commit `fb87cba`, package SHA-256
+`b165cbd7e791a7cd9161ed74127a06b36008b7482bd91ead9e2cb0c1b0403fd9`). Its purpose is to check
+those results, not to add new claims. **No rule of §5–§7 changes:** the claim rule, the families
+and the seed rule (sign of the median, §6) stay exactly as registered. Every check below has its
+decision rule fixed here, before its code exists.
+
+**Workflow.** The addendum runs as one unattended pipeline (`scripts/run_addendum.sh`) from tag
+`paper-v1.1`. It **reads** the frozen `paper-v1` outputs and never rewrites them. Gate **h** stops
+the run if any `paper-v1` output that the addendum reads differs from the returned package (small
+files: byte-identical to the package member; large files: SHA-256 equal to
+`artefacts_sha256.csv`). Gates a (clean tree, HEAD = `paper-v1.1`, tests), c and g apply as in
+§10a. Numbers of the paper therefore come from two tags: `paper-v1` (all of §5–§12) and
+`paper-v1.1` (this section only).
+
+**D1 — claim checks inside the pipeline.** The per-seed check (§6) and the Siena direction check
+(§7) are computed by the pipeline for **every** Holm-significant result of F1, F2 and F4
+(within- and between-model). For F2 the Siena check uses the same metric (per-subject values per
+A2). For F4 it uses the Siena stress Δ of the same condition and metric (fold models averaged,
+then seeds). The resulting claim table replaces the report-time table of the `paper-v1` report.
+
+**D2 — mean-sign table (post hoc, appendix only).** The same results with "holds across seeds"
+computed from the sign of the **mean** paired difference. Labelled *post-hoc*. It changes no claim
+and is shown only in an appendix.
+
+**D3 — reproduction of the legacy predictions (gate i).** Each legacy seed-42 checkpoint (5
+models × 5 folds) is evaluated by the `paper-v1.1` inference code on its fold's test recordings,
+with its legacy config, the same batch size, step and bf16 setting. The probabilities are compared
+window by window with the legacy `predictions_test.npz`.
+- **Pass:** max |Δp| ≤ 1e-4 in every fold of every legacy run (the same file list and window
+  starts are required). The code path is then declared equivalent for inference.
+- **Fail:** the pipeline stops (gate i). No paper text is written until the cause is found.
+- Reported per fold: windows, max |Δp|, number of windows with |Δp| > 0, window AUROC old/new.
+
+**D4 — same-seed replicate training (descriptive).** `ctxtf_aug` seed 42 is retrained twice
+more (replicates r1, r2) and `cnn1d_aug` seed 42 once (r1, control), with the unchanged training
+code and config. Replicates are thresholded on the frozen `paper-v1` common grid (no extension;
+a boundary hit is reported, not corrected) and scored as in §5.
+- Reported: subject-mean event F1 and window AUROC of legacy, s42, r1, r2; window-level max |Δp|
+  and Pearson r between s42 and each replicate.
+- **Decision rule:** GPU non-determinism is accepted as a sufficient explanation of the
+  legacy-vs-new `ctxtf_aug` difference (0.5266 → 0.4702 subject-mean F1) if the largest
+  same-code difference among {s42, r1, r2} is at least half of it (≥ 0.0282). Otherwise the
+  difference is reported as unexplained. The replicates never enter any family or claim.
+
+**D5 — window AUPRC without near-seizure windows.** For C1 and C3 (the two AUPRC claims), every
+**non-ictal** test window whose 60 s centred input span [start − 28 s, start + 32 s) overlaps an
+annotated seizure is removed, for **all** compared models alike (identical window sets are
+required). Ictal windows are kept. Per-subject AUPRC is seed-averaged; paired Wilcoxon, bootstrap
+CI and **Holm over 2** as in §6, on CHB-MIT, plus the Siena direction (A2 averaging).
+- **Rule:** a claim keeps its wording only if it stays Holm-significant here, with the same sign.
+  Otherwise it is rewritten as "explained by windows next to seizures" and moved to exploratory.
+- Descriptive only: the same with a 120 s margin.
+- The independent verification (§10a) recomputes the D5 per-subject AUPRC for C1 and C3 on
+  CHB-MIT; any difference > 1e-6 is a failure.
+
+**D6 — F5 without chb12 (sensitivity).** The F5 test (§7) is repeated without chb12, with the
+same cluster bootstrap. A leave-one-subject-out range of the difference is reported.
+- **Rule:** if the CI without chb12 includes 0, claim 6 is restricted to "driven largely by
+  chb12".
+
+**D7 — training curves (descriptive).** Per run and fold: best epoch, epochs run, validation
+AUPRC per epoch (`history.csv`). Per model: the share of folds with best epoch ≤ 3. Reported as a
+limitation; no correction (§4).
+
 ## 12. Amendment log
 
 | Date | Commit | Section | Change | Reason |
@@ -356,3 +425,4 @@ segments vs clean background, per model. If it is not done, every EMG claim is r
 | 2026-10-29 | `prereg-v1.2` | §8 | **B3:** Siena stress tests for all Phase 2–3 models, all 3 seeds. | Supervisor. |
 | 2026-10-29 | `prereg-v1.2` | §10 | **B4:** TUAR analysis only if `TUAR_DIR` is provided; never downloaded automatically; otherwise skipped, with the restricted EMG claim. | TUAR requires registration. |
 | 2026-10-29 | `prereg-v1.2` | §10a | **B5:** unattended single pipeline with automatic gates, a report-only seed-42 flag, and an independent verification step; per-phase review replaced by one final review. | Supervisor: change of plan. |
+| 2026-11-09 | `prereg-v1.3` | §11a (new) | **D1–D7:** post-run addendum: claim checks in the pipeline; post-hoc mean-sign appendix; legacy-prediction reproduction (gate i); same-seed replicates; AUPRC without near-seizure windows; F5 without chb12; training curves. No rule of §5–§7 changed. | Supervisor review of the `paper-v1` results (2026-11-09). |
