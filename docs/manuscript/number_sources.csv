@@ -70,3 +70,27 @@ N16,Transformer parameters,repo,docs/manuscript/derived/model_sizes.csv,model=ct
 N17,subjects ever validation,repo,docs/manuscript/derived/validation_recurrence.csv,count_rows,,15,0
 N17,max folds as validation,repo,docs/manuscript/derived/validation_recurrence.csv,subject=chb02,folds_as_validation,3,0
 N17,chb05 folds as validation,repo,docs/manuscript/derived/validation_recurrence.csv,subject=chb05,folds_as_validation,3,0
+N18,F1 LOSO: no Holm flip in C1 C3 C6,paper-v1,results/revision/tables/F1_loso.csv,holm_decision_flips=none,id:count,3,0
+N19,D5 C1 CHB median,paper-v1.1,results/revision/addendum/tables/d5_auprc_near_seizure.csv,id=C1&source=chb&margin_s=28.0,median_diff,0.080,3
+N19,D5 C1 CHB p Holm,paper-v1.1,results/revision/addendum/tables/d5_auprc_near_seizure.csv,id=C1&source=chb&margin_s=28.0,p_holm,0.0004752,7
+N19,D5 C3 CHB median,paper-v1.1,results/revision/addendum/tables/d5_auprc_near_seizure.csv,id=C3&source=chb&margin_s=28.0,median_diff,0.120,3
+N19,D5 C3 CHB p Holm,paper-v1.1,results/revision/addendum/tables/d5_auprc_near_seizure.csv,id=C3&source=chb&margin_s=28.0,p_holm,0.00006533,8
+N19,D5 C1 Siena median,paper-v1.1,results/revision/addendum/tables/d5_auprc_near_seizure.csv,id=C1&source=siena&margin_s=28.0,median_diff,0.121,3
+N19,D5 C3 Siena median,paper-v1.1,results/revision/addendum/tables/d5_auprc_near_seizure.csv,id=C3&source=siena&margin_s=28.0,median_diff,0.167,3
+N19,D5 Siena p Holm,paper-v1.1,results/revision/addendum/tables/d5_auprc_near_seizure.csv,id=C3&source=siena&margin_s=28.0,p_holm,0.001465,6
+N19,D5 Siena n,paper-v1.1,results/revision/addendum/tables/d5_auprc_near_seizure.csv,id=C3&source=siena&margin_s=28.0,n,13,0
+N20,D6 diff,paper-v1.1,results/revision/addendum/d6_f5_without_chb12.json,json:diff,,-0.482,3
+N20,D6 CI low,paper-v1.1,results/revision/addendum/d6_f5_without_chb12.json,json:ci_low,,-0.751,3
+N20,D6 CI high,paper-v1.1,results/revision/addendum/d6_f5_without_chb12.json,json:ci_high,,-0.192,3
+N20,D6 missed,paper-v1.1,results/revision/addendum/d6_f5_without_chb12.json,json:n_true,,56,0
+N20,D6 others,paper-v1.1,results/revision/addendum/d6_f5_without_chb12.json,json:n_false,,101,0
+N20,F5 LOSO min,paper-v1.1,results/revision/addendum/tables/d6_f5_loso.csv,all,diff:min,-0.613,3
+N20,F5 LOSO max,paper-v1.1,results/revision/addendum/tables/d6_f5_loso.csv,all,diff:max,-0.436,3
+N21,D3 max abs dp,paper-v1.1,results/revision/addendum/tables/d3_legacy_reproduction.csv,all,max_abs_dp:max,0,0
+N21,D3 fold runs,paper-v1.1,results/revision/addendum/tables/d3_legacy_reproduction.csv,count_rows,,25,0
+N21,D3 windows differing,paper-v1.1,results/revision/addendum/tables/d3_legacy_reproduction.csv,all,n_windows_differing:sum,0,0
+N22,ctxtf_aug median best epoch,paper-v1.1,results/revision/addendum/tables/d7_best_epoch_by_model.csv,model=ctxtf_aug,best_epoch_median,2,0
+N22,ctxtf_aug share best <= 3,paper-v1.1,results/revision/addendum/tables/d7_best_epoch_by_model.csv,model=ctxtf_aug,share_best_le3,0.600,3
+N22,ctxtf_aug folds,paper-v1.1,results/revision/addendum/tables/d7_best_epoch_by_model.csv,model=ctxtf_aug,folds,15,0
+N11,F4 claims same sign on Siena,paper-v1.1,results/revision/addendum/tables/d1_claims.csv,family=F4-within,siena_same_sign:sum,45,0
+N20,D6 clusters,paper-v1.1,results/revision/addendum/d6_f5_without_chb12.json,json:n_clusters,,22,0

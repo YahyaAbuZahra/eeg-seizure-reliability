@@ -82,9 +82,13 @@ def value(root: Path, file: str, selector: str, column: str) -> float:
         return d[column].sum()
     if selector.startswith("row:"):
         return d.iloc[int(selector[4:])][column]
-    for cond in selector.split("&"):
+    if selector == "all":
+        selector = ""
+    for cond in filter(None, selector.split("&")):
         k, v = cond.split("=", 1)
         d = d[d[k].astype(str) == v]
+    if not isinstance(column, str) or not column:
+        raise ValueError(f"no column for {selector} in {file}")
     col, _, agg = column.partition(":")
     if agg:
         return getattr(d[col], agg)()
