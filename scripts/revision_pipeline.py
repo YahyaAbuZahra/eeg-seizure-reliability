@@ -25,11 +25,19 @@ from eegrel.provenance import DirtyTreeError, require_clean_tree  # noqa: E402
 from eegrel.revision.gpus import free_at_start  # noqa: E402
 from eegrel.revision.jobs import DS, RESULTS  # noqa: E402
 from eegrel.revision.pipeline import PipelineError, Runner  # noqa: E402
-from eegrel.revision.plan import ADD_STATE, REV_STATE, build_addendum_phases, build_phases  # noqa: E402
+from eegrel.revision.plan import (  # noqa: E402
+    ADD_STATE,
+    E1_STATE,
+    REV_STATE,
+    build_addendum_phases,
+    build_e1_phases,
+    build_phases,
+)
 
 PLANS = {  # plan -> (tag HEAD must carry, state dir, log sub-folder, progress file, package)
     "revision": ("paper-v1", REV_STATE, "revision", "revision_progress.md", "revision_package.tar.gz"),
     "addendum": ("paper-v1.1", ADD_STATE, "addendum", "addendum_progress.md", "addendum_package.tar.gz"),
+    "e1": ("paper-v1.2", E1_STATE, "e1", "e1_progress.md", "e1_package.tar.gz"),
 }
 TAG = "paper-v1"
 
@@ -80,7 +88,9 @@ def main() -> int:
         max_cpu_jobs=a.max_cpu_jobs,
         min_free_gb=float(os.environ.get("MIN_FREE_GB", 30)),
     )
-    runner.phases = build_phases() if a.plan == "revision" else build_addendum_phases()
+    runner.phases = {"revision": build_phases, "addendum": build_addendum_phases, "e1": build_e1_phases}[
+        a.plan
+    ]()
     fake = os.environ.get("EEGREL_FAKE_GPUS", "")
     if fake and a.no_gate_a:  # local end-to-end test only
         from eegrel.revision.gpus import GPU

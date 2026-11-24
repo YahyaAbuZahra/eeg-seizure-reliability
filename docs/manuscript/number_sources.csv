@@ -1,0 +1,50 @@
+marker,text_value,tag,file,selector,column,expected,decimals
+N1,686 recordings,paper-v1,data/processed/bp0.5-45/recordings.csv,count_rows,,686,0
+N1,198 seizures,paper-v1,data/processed/bp0.5-45/seizures.csv,count_rows,,198,0
+N1,982.9 h,paper-v1,results/revision/tables/excluded_time.csv,row:0,hours,982.9,1
+N2,41 Siena recordings,paper-v1,data/processed/siena_bp0.5-45/recordings.csv,count_rows,,41,0
+N2,40 Siena seizures,paper-v1,data/processed/siena_bp0.5-45/seizures.csv,count_rows,,40,0
+N2,141.02 Siena h,paper-v1,results/revision/siena/rescore/cnn1d_aug_bp0.5-45_s42/pooled_by_fold.csv,row:0,hours,141.02,2
+N2,14 Siena subjects,paper-v1,results/revision/siena/rescore/cnn1d_aug_bp0.5-45_s42/pooled_by_fold.csv,row:0,n_subjects,14,0
+N3,fold 0 test seizures,paper-v1,results/revision/final_snapshot.json,json:splits.content.folds.0.n_seizures.test,,40,0
+N3,fold 1 test seizures,paper-v1,results/revision/final_snapshot.json,json:splits.content.folds.1.n_seizures.test,,40,0
+N3,fold 2 test seizures,paper-v1,results/revision/final_snapshot.json,json:splits.content.folds.2.n_seizures.test,,38,0
+N3,fold 3 test seizures,paper-v1,results/revision/final_snapshot.json,json:splits.content.folds.3.n_seizures.test,,40,0
+N3,fold 4 test seizures,paper-v1,results/revision/final_snapshot.json,json:splits.content.folds.4.n_seizures.test,,40,0
+N4,8 excluded seizures,paper-v1,results/revision/tables/excluded_time.csv,row:0,excluded_seizures,8,0
+N4,5 partial seizures,paper-v1,results/revision/tables/excluded_time.csv,row:0,partial_seizures,5,0
+N4,57.17 h excluded,paper-v1,results/revision/tables/excluded_time.csv,row:0,excluded_hours,57.17,2
+N5,0 top-edge selections,paper-v1,results/revision/tables/threshold_grid_extension.csv,row:0,n_top,0,0
+N5,0 bottom-edge selections,paper-v1,results/revision/tables/threshold_grid_extension.csv,row:0,n_bottom,0,0
+N5,205 selections,paper-v1,results/revision/tables/threshold_grid_extension.csv,row:0,n,205,0
+N6,3 excluded F5 seizures,paper-v1,results/revision/tables/F5_exclusions.csv,sum,excluded,3,0
+N6,92 missed by all,paper-v1,results/revision/tables/F5_hard_subjects.csv,row:0,n_true,92,0
+N7,48 claims,paper-v1.1,results/revision/addendum/tables/d1_claims.csv,count_rows,,48,0
+N8,C1 AUPRC median,paper-v1,results/revision/tables/F2_secondary.csv,id=C1&metric=window_auprc,median_diff,0.076,3
+N8,C1 AUPRC CI low,paper-v1,results/revision/tables/F2_secondary.csv,id=C1&metric=window_auprc,ci_low,0.013,3
+N8,C1 AUPRC CI high,paper-v1,results/revision/tables/F2_secondary.csv,id=C1&metric=window_auprc,ci_high,0.119,3
+N8,C1 AUPRC mean,paper-v1,results/revision/tables/F2_secondary.csv,id=C1&metric=window_auprc,mean_diff,0.108,3
+N8,C1 AUPRC p Holm,paper-v1,results/revision/tables/F2_secondary.csv,id=C1&metric=window_auprc,p_holm,0.02830,5
+N8,C1 seed 42,paper-v1.1,results/revision/addendum/tables/d1_claims.csv,family=F2&id=C1,s42_median,0.074,3
+N8,C1 seed 43,paper-v1.1,results/revision/addendum/tables/d1_claims.csv,family=F2&id=C1,s43_median,0.068,3
+N8,C1 seed 44,paper-v1.1,results/revision/addendum/tables/d1_claims.csv,family=F2&id=C1,s44_median,0.108,3
+N8,C1 Siena,paper-v1.1,results/revision/addendum/tables/d1_claims.csv,family=F2&id=C1,siena_median,0.097,3
+N9,C3 AUPRC median,paper-v1,results/revision/tables/F2_secondary.csv,id=C3&metric=window_auprc,median_diff,0.118,3
+N9,C3 AUPRC CI low,paper-v1,results/revision/tables/F2_secondary.csv,id=C3&metric=window_auprc,ci_low,0.045,3
+N9,C3 AUPRC CI high,paper-v1,results/revision/tables/F2_secondary.csv,id=C3&metric=window_auprc,ci_high,0.266,3
+N9,C3 AUPRC mean,paper-v1,results/revision/tables/F2_secondary.csv,id=C3&metric=window_auprc,mean_diff,0.162,3
+N9,C3 AUPRC p Holm,paper-v1,results/revision/tables/F2_secondary.csv,id=C3&metric=window_auprc,p_holm,0.001289,6
+N9,C3 seed 42,paper-v1.1,results/revision/addendum/tables/d1_claims.csv,family=F2&id=C3,s42_median,0.204,3
+N9,C3 seed 43,paper-v1.1,results/revision/addendum/tables/d1_claims.csv,family=F2&id=C3,s43_median,0.060,3
+N9,C3 seed 44,paper-v1.1,results/revision/addendum/tables/d1_claims.csv,family=F2&id=C3,s44_median,0.111,3
+N9,C3 Siena,paper-v1.1,results/revision/addendum/tables/d1_claims.csv,family=F2&id=C3,siena_median,0.151,3
+N10,F5 diff,paper-v1,results/revision/tables/F5_hard_subjects.csv,row:0,diff,-0.498,3
+N10,F5 CI low,paper-v1,results/revision/tables/F5_hard_subjects.csv,row:0,ci_low,-0.737,3
+N10,F5 CI high,paper-v1,results/revision/tables/F5_hard_subjects.csv,row:0,ci_high,-0.249,3
+N10,F5 others,paper-v1,results/revision/tables/F5_hard_subjects.csv,row:0,n_false,103,0
+N10,F5 clusters,paper-v1,results/revision/tables/F5_hard_subjects.csv,row:0,n_clusters,23,0
+N11,max Holm p of F4-within claims,paper-v1.1,results/revision/addendum/tables/d1_claims.csv,family=F4-within,p_holm:max,0.04851,5
+N12,C2 F1 median,paper-v1.1,results/revision/addendum/tables/d1_claim_checks.csv,family=F1&id=C2,median_diff,-0.073,3
+N12,F4 C1 pair,paper-v1.1,results/revision/addendum/tables/d1_claim_checks.csv,family=F4-between,median_diff,0.049,3
+N12,F4 C1 pair p Holm,paper-v1.1,results/revision/addendum/tables/d1_claim_checks.csv,family=F4-between,p_holm,0.005901,6
+N12,F4 C1 pair Siena,paper-v1.1,results/revision/addendum/tables/d1_claim_checks.csv,family=F4-between,siena_median,-0.034,3

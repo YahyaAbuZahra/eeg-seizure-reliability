@@ -166,3 +166,121 @@ def test_addendum_plan():
     assert all("--replicate" in j.cmd and "--seed" in j.cmd for j in d4)
     assert sum("ctxtf_aug" in j.id for j in d4) == 10 and all(j.gpu for j in d4)
     assert any("--addendum" in j.cmd for j in jobs)
+
+
+# ----------------------------------------------------------------------------- E1 (post hoc, prereg v1.4)
+def test_seizure_agreement():
+    k = {"subject": ["a", "a", "b", "b"], "file": ["f1", "f1", "f2", "f2"], "onset_s": [1.0, 2.0, 3.0, 4.0]}
+    a = pd.DataFrame({**k, "detected": [True, True, False, False]})
+    b = pd.DataFrame({**k, "detected": [True, False, True, False]}).iloc[::-1]  # order does not matter
+    r = ad.seizure_agreement(a, b)
+    assert (r["both"], r["only_a"], r["only_b"], r["n_seizures"]) == (1, 1, 1, 4)
+    assert r["jaccard"] == pytest.approx(1 / 3)
+    with pytest.raises(ad.MissingOutputError):
+        ad.seizure_agreement(a, b.iloc[:3])
+
+
+def test_window_agreement_selects_ictal_and_top_non_ictal():
+    rng = np.random.default_rng(0)
+    n = 10_000
+    labels = np.zeros(n, int)
+    labels[:100] = 1
+    pa = rng.random(n) * 0.01
+    pa[:100] = np.linspace(0.5, 1, 100)
+    pb = pa.copy()
+    r = ad.window_agreement(pa, pb, labels)
+    assert r["spearman_ictal_plus_top1pct"] == pytest.approx(1.0) and r[
+        "spearman_ictal_only"
+    ] == pytest.approx(1.0)
+    assert 100 + 99 <= r["n_selected"] <= 100 + 2 * 100
+    pb2 = pa.copy()
+    pb2[:100] = pb2[:100][::-1]  # reversed ranking on ictal windows
+    assert ad.window_agreement(pa, pb2, labels)["spearman_ictal_only"] == pytest.approx(-1.0)
+
+
+def test_check_members(tmp_path):
+    members = {
+        "results/revision/addendum/d4/x/per_seizure_test.csv": b"a,b\n1,2\n",
+        "results/revision/addendum/e9/other.csv": b"not read",
+    }
+    for name, data in members.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_bytes(data)
+    pkg = tmp_path / "p.tar.gz"
+    sha = _tar_with(pkg, members)
+    assert ad.check_members(pkg, sha, ad.E1_READ_PREFIXES, tmp_path)["members_checked"] == 1
+    (tmp_path / "results/revision/addendum/e9/other.csv").write_bytes(b"changed but not read")
+    ad.check_members(pkg, sha, ad.E1_READ_PREFIXES, tmp_path)
+    (tmp_path / "results/revision/addendum/d4/x/per_seizure_test.csv").write_bytes(b"a,b\n1,3\n")
+    with pytest.raises(ad.FrozenOutputError, match="gate h"):
+        ad.check_members(pkg, sha, ad.E1_READ_PREFIXES, tmp_path)
+    with pytest.raises(ad.FrozenOutputError, match="SHA-256"):
+        ad.check_members(pkg, "0" * 64, ad.E1_READ_PREFIXES, tmp_path)
+
+
+def test_job_e1_end_to_end(tmp_path, monkeypatch):
+    import logging
+
+    rev, add = tmp_path / "rev", tmp_path / "rev" / "addendum"
+    monkeypatch.setattr(ad, "REV", rev)
+    monkeypatch.setattr(ad, "ADD", add)
+    monkeypatch.setattr(ad, "TABLES", add / "tables")
+    monkeypatch.setattr(ad, "E1_DIR", add / "e1")
+    monkeypatch.setattr(ad, "FOLDS", (0, 1))
+    monkeypatch.setattr(ad, "LEGACY", {"m": "m_legacy"})
+    monkeypatch.setattr(ad, "REPLICATES", (("m", 1),))
+    monkeypatch.setattr(ad, "run_name", lambda m, s: f"{m}_s{s}")
+    monkeypatch.setattr(ad, "replicate_run", lambda m, r: f"{m}_s42r{r}")
+    monkeypatch.setattr(ad, "fold_dir", lambda run, k: tmp_path / "runs" / run / f"fold_{k}")
+    monkeypatch.setattr(ad, "check_members", lambda *a, **k: {"members_checked": 0})
+    rng = np.random.default_rng(1)
+    base = {k: rng.random(300) for k in (0, 1)}
+    runs = {"m_legacy": 0.0, "m_s42": 0.0, "m_s42r1": 0.3}
+    labels = (np.arange(300) % 50 < 5).astype(np.int8)
+    for run, noise in runs.items():
+        for k in (0, 1):
+            d = tmp_path / "runs" / run / f"fold_{k}"
+            d.mkdir(parents=True)
+            p = np.clip(base[k] + noise * rng.random(300), 0, 1).astype(np.float32)
+            np.savez(
+                d / "predictions_test.npz",
+                files=np.array([f"f{k}a", f"f{k}b"]),
+                lengths=np.array([150, 150]),
+                starts_s=np.tile(np.arange(150, dtype=np.float32), 2),
+                probs=p,
+                labels=labels,
+            )
+    seiz = pd.DataFrame({"subject": ["s"] * 4, "file": ["f0a"] * 4, "onset_s": [1.0, 2, 3, 4], "fold": 0})
+    det = {"m_legacy": [1, 1, 0, 0], "m_s42": [1, 1, 0, 0], "m_s42r1": [1, 0, 1, 0]}
+    for run, folder in (
+        ("m_legacy", rev / "rescore" / "m_legacy"),
+        ("m_s42", rev / "rescore" / "m_s42"),
+        ("m_s42r1", add / "d4" / "m_s42r1"),
+    ):
+        folder.mkdir(parents=True)
+        seiz.assign(detected=np.array(det[run], bool)).to_csv(folder / "per_seizure_test.csv", index=False)
+    s42, r1 = ad.run_windows("m_s42")[0], ad.run_windows("m_s42r1")[0]
+    (add / "tables").mkdir(parents=True)
+    pd.DataFrame(
+        [{"model": "m", "variant": "r1", "pearson_r_vs_s42": float(np.corrcoef(s42, r1)[0, 1])}]
+    ).to_csv(add / "tables" / "d4_replicates.csv", index=False)
+    res = ad.job_e1(logging.getLogger("t"))
+    s = pd.read_csv(add / "e1" / "e1_seizure_agreement.csv").set_index("pair")
+    w = pd.read_csv(add / "e1" / "e1_window_agreement.csv").set_index("pair")
+    assert list(s.index) == ["legacy vs s42", "legacy vs r1", "s42 vs r1"] and len(res["windows"]) == 3
+    assert s.loc["legacy vs s42", "jaccard"] == 1.0 and s.loc["s42 vs r1", "jaccard"] == pytest.approx(1 / 3)
+    assert w.loc["legacy vs s42", "spearman_ictal_only"] == pytest.approx(1.0)
+    assert w.loc["s42 vs r1", "pearson_all_windows"] < 1.0
+    # a changed replicate prediction file fires gate h
+    z = dict(np.load(tmp_path / "runs/m_s42r1/fold_0/predictions_test.npz"))
+    z["probs"] = z["probs"][::-1].copy()
+    np.savez(tmp_path / "runs/m_s42r1/fold_0/predictions_test.npz", **z)
+    with pytest.raises(ad.FrozenOutputError, match="differ from D4"):
+        ad.job_e1(logging.getLogger("t"))
+
+
+def test_e1_plan():
+    from eegrel.revision.plan import build_e1_phases
+
+    ph = build_e1_phases()
+    assert [p for p, _, _ in ph] == ["h", "E1", "P"] and not any(j.gpu for _, _, js in ph for j in js)

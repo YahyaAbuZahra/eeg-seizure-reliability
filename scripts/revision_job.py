@@ -31,6 +31,8 @@ ADDENDUM = {
     "training-curves": "job_training_curves",
     "addendum-report": "job_addendum_report",
     "addendum-package": "job_addendum_package",
+    "e1": "job_e1",
+    "e1-package": "job_e1_package",
 }
 
 
@@ -62,7 +64,7 @@ def main() -> int:
     p.add_argument("--gpu", required=True)
     # post-run addendum D1-D7 (prereg v1.3 §11a)
     for name in ("verify-frozen", "claim-checks", "near-seizure-auprc", "f5-sensitivity", "training-curves",
-                 "addendum-report", "addendum-package"):
+                 "addendum-report", "addendum-package", "e1", "e1-package"):
         sub.add_parser(name)
     p = sub.add_parser("legacy-repro")
     p.add_argument("--model", required=True)

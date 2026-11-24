@@ -396,3 +396,25 @@ def build_addendum_phases() -> list[tuple[str, str, list[Job]]]:
     )
     add("P", "Addendum package", [Job("addendum/package", "", _j("addendum-package"), est_min=5)])
     return phases
+
+
+# ----------------------------------------------------------------------------- E1 (post hoc, prereg v1.4)
+E1_STATE = REV / "addendum" / "e1" / "state"
+
+
+def build_e1_phases() -> list[tuple[str, str, list[Job]]]:
+    """Replicate agreement (post hoc): gate h on paper-v1, then E1 (gate h on paper-v1.1 inside), package."""
+    jobs = [
+        (
+            "h",
+            "Gate h — frozen paper-v1 outputs identical to the returned package",
+            Job("h/verify-frozen", "h", _j("verify-frozen"), est_min=20, kind="verify-frozen"),
+        ),
+        (
+            "E1",
+            "E1 — replicate agreement (post hoc): seizure Jaccard, Spearman on ictal + top-1 % windows",
+            Job("e1/agreement", "E1", _j("e1"), est_min=15, kind="e1"),
+        ),
+        ("P", "E1 package", Job("e1/package", "P", _j("e1-package"), est_min=2)),
+    ]
+    return [(ph, title, [job]) for ph, title, job in jobs]

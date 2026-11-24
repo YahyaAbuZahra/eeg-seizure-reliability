@@ -821,3 +821,162 @@ def job_addendum_package(log: logging.Logger) -> Path:
         digest,
     )
     return out
+
+
+# ----------------------------------------------------------------------------- E1 (post hoc, prereg v1.4)
+PAPER_V11_PACKAGE = RESULTS / "addendum_package.tar.gz"
+PAPER_V11_PACKAGE_SHA = "332035223ea6e6f9ee4067bc904cba6183cc7338afa5ebd3129ea267209b413b"
+E1_DIR = ADD / "e1"
+E1_TOP = 0.01
+E1_READ_PREFIXES = ("results/revision/addendum/d4/", "results/revision/addendum/tables/")
+
+
+def check_members(package: Path, expected: str, prefixes: tuple[str, ...], root: Path = PROJECT_ROOT) -> dict:
+    """Gate h for a later package: its SHA, and byte identity of the members under `prefixes`."""
+    if not package.exists():
+        raise FrozenOutputError(f"gate h: {package} is missing")
+    got = sha256_path(package)
+    if got != expected:
+        raise FrozenOutputError(f"gate h: {package.name} SHA-256 {got} != expected {expected}")
+    bad, n = [], 0
+    with tarfile.open(package, "r:gz") as tar:
+        for mem in tar.getmembers():
+            if mem.isfile() and mem.name.startswith(prefixes):
+                n += 1
+                disk = root / mem.name
+                if not disk.exists() or disk.read_bytes() != tar.extractfile(mem).read():
+                    bad.append(mem.name)
+    if bad:
+        raise FrozenOutputError(f"gate h: {len(bad)} {package.name} members differ (first: {bad[:3]})")
+    return {"package": package.name, "sha256": got, "members_checked": n}
+
+
+def e1_variants(model: str) -> dict[str, tuple[Path, str]]:
+    """variant -> (folder with per_seizure_test.csv, run name holding predictions_test.npz)."""
+    v = {
+        "legacy": (REV / "rescore" / LEGACY[model], LEGACY[model]),
+        "s42": (REV / "rescore" / run_name(model, 42), run_name(model, 42)),
+    }
+    for m, r in REPLICATES:
+        if m == model:
+            v[f"r{r}"] = (ADD / "d4" / replicate_run(m, r), replicate_run(m, r))
+    return v
+
+
+def seizure_agreement(a: pd.DataFrame, b: pd.DataFrame) -> dict:
+    key = ["subject", "file", "onset_s"]
+    ka, kb = a.set_index(key)["detected"].astype(bool), b.set_index(key)["detected"].astype(bool)
+    if set(ka.index) != set(kb.index):
+        raise MissingOutputError("E1: the two runs do not score the same seizures")
+    kb = kb.loc[ka.index]
+    both, only_a, only_b = int((ka & kb).sum()), int((ka & ~kb).sum()), int((~ka & kb).sum())
+    union = both + only_a + only_b
+    return {
+        "n_seizures": int(len(ka)),
+        "detected_a": int(ka.sum()),
+        "detected_b": int(kb.sum()),
+        "both": both,
+        "only_a": only_a,
+        "only_b": only_b,
+        "jaccard": both / union if union else float("nan"),
+    }
+
+
+def window_agreement(pa: np.ndarray, pb: np.ndarray, labels: np.ndarray, top: float = E1_TOP) -> dict:
+    from scipy.stats import spearmanr
+
+    pa, pb = np.asarray(pa, float), np.asarray(pb, float)
+    ict, non = labels == 1, labels != 1
+    qa, qb = np.quantile(pa[non], 1 - top), np.quantile(pb[non], 1 - top)
+    sel = ict | (non & ((pa >= qa) | (pb >= qb)))
+    return {
+        "n_windows": int(len(pa)),
+        "n_ictal": int(ict.sum()),
+        "n_selected": int(sel.sum()),
+        "spearman_ictal_plus_top1pct": float(spearmanr(pa[sel], pb[sel]).statistic),
+        "spearman_ictal_only": float(spearmanr(pa[ict], pb[ict]).statistic),
+        "pearson_all_windows": float(np.corrcoef(pa, pb)[0, 1]),
+    }
+
+
+def run_windows(run: str) -> tuple[np.ndarray, np.ndarray, list]:
+    """All test windows of a run, folds in order and files sorted within a fold (as in D4)."""
+    probs, labels, key = [], [], []
+    for k in FOLDS:
+        z = np.load(fold_dir(run, k) / "predictions_test.npz")
+        cut = np.cumsum(z["lengths"])[:-1]
+        parts = {
+            str(f): (s, p, y)
+            for f, s, p, y in zip(
+                z["files"],
+                np.split(z["starts_s"], cut),
+                np.split(z["probs"], cut),
+                np.split(z["labels"], cut),
+                strict=True,
+            )
+        }
+        for f in sorted(parts):
+            s, p, y = parts[f]
+            probs.append(p)
+            labels.append(y)
+            key.append((k, f, len(s), float(s[0]) if len(s) else -1.0, float(s[-1]) if len(s) else -1.0))
+    return np.concatenate(probs), np.concatenate(labels).astype(int), key
+
+
+def job_e1(log: logging.Logger) -> dict:
+    import itertools
+    import os
+
+    from ..config import SMOKE_ENV
+
+    smoke = os.environ.get(SMOKE_ENV) == "1"
+    expected = (
+        sha256_path(PAPER_V11_PACKAGE) if smoke and PAPER_V11_PACKAGE.exists() else PAPER_V11_PACKAGE_SHA
+    )
+    frozen = check_members(PAPER_V11_PACKAGE, expected, E1_READ_PREFIXES)
+    d4 = pd.read_csv(TABLES / "d4_replicates.csv")
+    srows, wrows = [], []
+    for model in sorted({m for m, _ in REPLICATES}):
+        var = e1_variants(model)
+        win = {name: run_windows(run) for name, (_, run) in var.items()}
+        sz = {name: pd.read_csv(folder / "per_seizure_test.csv") for name, (folder, _) in var.items()}
+        # integrity of the replicate predictions: the D4 correlation must be reproduced exactly
+        for name in [n for n in var if n.startswith("r")]:
+            r = float(np.corrcoef(win["s42"][0].astype(float), win[name][0].astype(float))[0, 1])
+            ref = d4[(d4["model"] == model) & (d4["variant"] == name)]["pearson_r_vs_s42"].iloc[0]
+            if abs(r - ref) > 1e-9:
+                raise FrozenOutputError(f"gate h: {model} {name} predictions differ from D4 (r {r} vs {ref})")
+        for a, b in itertools.combinations(var, 2):
+            if win[a][2] != win[b][2] or not np.array_equal(win[a][1], win[b][1]):
+                raise MissingOutputError(f"E1: {model} {a} and {b} do not share the same test windows")
+            srows.append({"model": model, "pair": f"{a} vs {b}", **seizure_agreement(sz[a], sz[b])})
+            wrows.append(
+                {"model": model, "pair": f"{a} vs {b}", **window_agreement(win[a][0], win[b][0], win[a][1])}
+            )
+    E1_DIR.mkdir(parents=True, exist_ok=True)
+    st = pd.DataFrame(srows).assign(note="POST HOC (prereg v1.4 E1), descriptive")
+    wt = pd.DataFrame(wrows).assign(note="POST HOC (prereg v1.4 E1), descriptive")
+    st.to_csv(E1_DIR / "e1_seizure_agreement.csv", index=False)
+    wt.to_csv(E1_DIR / "e1_window_agreement.csv", index=False)
+    (E1_DIR / "frozen_check_paper_v1_1.json").write_text(json.dumps(frozen, indent=1))
+    log.info("E1 seizures:\n%s", st.to_string())
+    log.info("E1 windows:\n%s", wt.to_string())
+    return {"seizures": srows, "windows": wrows}
+
+
+def job_e1_package(log: logging.Logger) -> Path:
+    from ..provenance import git_state
+
+    E1_DIR.mkdir(parents=True, exist_ok=True)
+    (E1_DIR / "package_git.json").write_text(json.dumps(git_state(), indent=1))
+    files = sorted(p for p in E1_DIR.rglob("*") if p.is_file())
+    logs = DS["paths"]["logs"] / "e1"
+    files += sorted(logs.rglob("*.log")) if logs.exists() else []
+    out = RESULTS / "e1_package.tar.gz"
+    with tarfile.open(out, "w:gz") as tar:
+        for p in files:
+            tar.add(p, arcname=str(p.relative_to(PROJECT_ROOT)))
+    digest = sha256_path(out)
+    (out.parent / (out.name + ".sha256")).write_text(f"{digest}  {out.name}\n")
+    log.info("E1 package: %s (%d files) sha256 %s", out, len(files), digest)
+    return out
