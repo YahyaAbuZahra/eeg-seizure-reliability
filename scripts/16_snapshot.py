@@ -28,10 +28,19 @@ def main() -> None:
     args = ap.parse_args()
 
     ds_cfg = load_config(args.dataset_config)
-    env = {"python": sys.version.split()[0], "platform": platform.platform(), "packages": _versions(),
-           **environment_info()}
-    snap = build_snapshot(ds_cfg["paths"]["results"], PROJECT_ROOT / args.splits, git=git_state(),
-                          environment=env, hash_artefacts=not args.no_hash)
+    env = {
+        "python": sys.version.split()[0],
+        "platform": platform.platform(),
+        "packages": _versions(),
+        **environment_info(),
+    }
+    snap = build_snapshot(
+        ds_cfg["paths"]["results"],
+        PROJECT_ROOT / args.splits,
+        git=git_state(),
+        environment=env,
+        hash_artefacts=not args.no_hash,
+    )
     out = ds_cfg["paths"]["results"] / "snapshot"
     out.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")

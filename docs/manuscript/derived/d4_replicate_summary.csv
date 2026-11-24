@@ -1,0 +1,8 @@
+model,variant,tag,source,n_subjects,n_seizures,seizures_detected,false_alarms_pooled,event_f1_subject_mean,fp_per_hour_subject_mean
+ctxtf_aug,legacy,paper-v1,results/revision/rescore/ctxtf_aug_bp0.5-45,23,198,78,86,0.5265793962391316,0.1275344618378141
+ctxtf_aug,s42,paper-v1,results/revision/rescore/ctxtf_aug_bp0.5-45_s42,23,198,78,269,0.4701870146661024,0.2322356265277854
+ctxtf_aug,r1,paper-v1.1,results/revision/addendum/d4/ctxtf_aug_bp0.5-45_s42r1,23,198,73,110,0.5063112935989901,0.16056910751242623
+ctxtf_aug,r2,paper-v1.1,results/revision/addendum/d4/ctxtf_aug_bp0.5-45_s42r2,23,198,74,99,0.493983042451043,0.14974855081240138
+cnn1d_aug,legacy,paper-v1,results/revision/rescore/cnn1d_aug_bp0.5-45,23,198,74,355,0.4575136779791578,0.4965690290200953
+cnn1d_aug,s42,paper-v1,results/revision/rescore/cnn1d_aug_bp0.5-45_s42,23,198,74,355,0.4575136779791578,0.4965690290200953
+cnn1d_aug,r1,paper-v1.1,results/revision/addendum/d4/cnn1d_aug_bp0.5-45_s42r1,23,198,74,355,0.4575136779791578,0.4965690290200953

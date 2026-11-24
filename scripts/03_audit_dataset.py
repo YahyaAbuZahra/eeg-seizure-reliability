@@ -30,11 +30,16 @@ def main() -> None:
     log = setup_logging(cfg["paths"]["logs"], "03_audit")
 
     tables = run_audit(cfg, raw_dir, out_dir, log, cases=args.cases)
-    write_manifest(out_dir, "03_audit_dataset", cfg, extra={
-        "raw_dir": str(raw_dir),
-        "n_files": int(tables["recordings"]["on_disk"].sum()),
-        "n_seizures": len(tables["seizures"]),
-    })
+    write_manifest(
+        out_dir,
+        "03_audit_dataset",
+        cfg,
+        extra={
+            "raw_dir": str(raw_dir),
+            "n_files": int(tables["recordings"]["on_disk"].sum()),
+            "n_seizures": len(tables["seizures"]),
+        },
+    )
     log.info("Done. Open %s", out_dir / "audit_report.md")
 
 

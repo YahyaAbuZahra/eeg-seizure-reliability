@@ -35,6 +35,7 @@ GROUPS = ["ictal", "false_alarm", "background"]
 def _md(df: pd.DataFrame) -> str:
     def cell(v):
         return f"{v:.3f}" if isinstance(v, float) else str(v)
+
     rows = ["| " + " | ".join(map(str, df.columns)) + " |", "|" + "---|" * len(df.columns)]
     rows += ["| " + " | ".join(cell(v) for v in r) + " |" for r in df.itertuples(index=False)]
     return "\n".join(rows)
@@ -58,9 +59,15 @@ def summarize(exp_dir: Path, run_name: str) -> None:
     reg = ictal.groupby("subject")[reg_cols].mean()
     left = reg["reg_left_temporal"] + reg["reg_left_parasagittal"]
     right = reg["reg_right_temporal"] + reg["reg_right_parasagittal"]
-    lat = pd.DataFrame({"left": left, "right": right, "laterality_index": (left - right) / (left + right),
-                        "para_LI": (reg["reg_left_parasagittal"] - reg["reg_right_parasagittal"])
-                        / (reg["reg_left_parasagittal"] + reg["reg_right_parasagittal"])}).reset_index()
+    lat = pd.DataFrame(
+        {
+            "left": left,
+            "right": right,
+            "laterality_index": (left - right) / (left + right),
+            "para_LI": (reg["reg_left_parasagittal"] - reg["reg_right_parasagittal"])
+            / (reg["reg_left_parasagittal"] + reg["reg_right_parasagittal"]),
+        }
+    ).reset_index()
     lat.to_csv(exp_dir / "laterality.csv", index=False)
 
     # ---- figures
@@ -74,8 +81,10 @@ def summarize(exp_dir: Path, run_name: str) -> None:
     fig.savefig(exp_dir / "channels_heatmap.png", dpi=150)
     plt.close(fig)
 
-    for cols, name, label in [(reg_cols, "regions_by_group.png", "region"),
-                              (spec_cols, "spectral_by_group.png", "band")]:
+    for cols, name, label in [
+        (reg_cols, "regions_by_group.png", "region"),
+        (spec_cols, "spectral_by_group.png", "band"),
+    ]:
         by = w.groupby(["group", "subject"])[cols].mean().groupby("group").agg(["mean", "std"])
         fig, ax = plt.subplots(figsize=(9, 4))
         x = np.arange(len(cols))
@@ -93,18 +102,27 @@ def summarize(exp_dir: Path, run_name: str) -> None:
 
     group_reg = w.groupby(["group", "subject"])[reg_cols + spec_cols].mean().groupby("group").mean()
     lines = [
-        f"# Integrated-Gradients explanations — `{run_name}`", "",
-        "Windows: " + ", ".join(f"{g} {int((w['group'] == g).sum())}" for g in GROUPS), "",
+        f"# Integrated-Gradients explanations — `{run_name}`",
+        "",
+        "Windows: " + ", ".join(f"{g} {int((w['group'] == g).sum())}" for g in GROUPS),
+        "",
         "IG completeness error (|sum IG − ΔF|, logit units): "
         f"median {w['ig_completeness_error'].median():.4f}, "
-        f"95th pct {w['ig_completeness_error'].quantile(0.95):.4f}", "",
-        "## Region and band shares by window group (mean over subjects)", "",
-        _md(group_reg.reset_index()), "",
-        "## Laterality of the evidence on ictal windows", "",
-        "LI = (left − right) / (left + right); 0 = symmetric. `para_LI` uses parasagittal chains only.", "",
+        f"95th pct {w['ig_completeness_error'].quantile(0.95):.4f}",
+        "",
+        "## Region and band shares by window group (mean over subjects)",
+        "",
+        _md(group_reg.reset_index()),
+        "",
+        "## Laterality of the evidence on ictal windows",
+        "",
+        "LI = (left − right) / (left + right); 0 = symmetric. `para_LI` uses parasagittal chains only.",
+        "",
         f"Mean LI {lat['laterality_index'].mean():+.3f}, mean para_LI {lat['para_LI'].mean():+.3f} "
-        f"(subjects with para_LI > 0.1: {int((lat['para_LI'] > 0.1).sum())}/{len(lat)})", "",
-        _md(lat), "",
+        f"(subjects with para_LI > 0.1: {int((lat['para_LI'] > 0.1).sum())}/{len(lat)})",
+        "",
+        _md(lat),
+        "",
         "Clinical check: compare each subject's LI with the seizure lateralisation seen on the EEG.",
     ]
     (exp_dir / "summary.md").write_text("\n".join(lines) + "\n")
@@ -138,11 +156,23 @@ def main() -> None:
         sys.exit(f"no trained model in {fold_dir} — run step 07 first")
     out_dir = exp_dir / f"fold_{args.fold}"
     log = setup_logging(ds_cfg["paths"]["logs"], f"12_explain_{cfg['run_name']}_fold{args.fold}")
-    device = pin_gpu(args.gpu)                    # physical GPU args.gpu, seen as cuda:0
-    explain_fold(cfg, fold_dir, ds_cfg["paths"]["processed"] / cfg["data"]["preprocess_tag"], out_dir,
-                 device, log, steps=args.steps, max_per_group=args.max_per_group)
-    write_manifest(out_dir, "12_explain", {"train": cfg, "dataset": ds_cfg},
-                   extra={"fold": args.fold, "steps": args.steps})
+    device = pin_gpu(args.gpu)  # physical GPU args.gpu, seen as cuda:0
+    explain_fold(
+        cfg,
+        fold_dir,
+        ds_cfg["paths"]["processed"] / cfg["data"]["preprocess_tag"],
+        out_dir,
+        device,
+        log,
+        steps=args.steps,
+        max_per_group=args.max_per_group,
+    )
+    write_manifest(
+        out_dir,
+        "12_explain",
+        {"train": cfg, "dataset": ds_cfg},
+        extra={"fold": args.fold, "steps": args.steps},
+    )
 
 
 if __name__ == "__main__":

@@ -92,8 +92,9 @@ def run_one(cfg_path: str, ds_cfg: dict, seizures: pd.DataFrame, durations: dict
         test = load_split(fd, "test", seizures, ecfg.win_s, durations)
         res = calibrate_fold(val, test, ecfg, m["threshold"])
         if not 0.051 < res["T"] < 49.9:
-            log.warning("fold %s: temperature %.3f hit its search bound — calibration unreliable",
-                        m["fold"], res["T"])
+            log.warning(
+                "fold %s: temperature %.3f hit its search bound — calibration unreliable", m["fold"], res["T"]
+            )
         # sanity: "raw" must reproduce the reported test metrics exactly
         rep, ours = m["test"]["event"], res["raw"]["test"]["event"]
         if (rep["detected"], rep["false_alarms"]) != (ours["detected"], ours["false_alarms"]):

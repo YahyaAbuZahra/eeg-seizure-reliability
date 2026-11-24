@@ -29,10 +29,13 @@ def main() -> None:
     ap.add_argument("--gpu", default="0", help="GPU index, or 'cpu'")
     ap.add_argument("--quick", action="store_true", help="tiny smoke test")
     ap.add_argument("--seed", type=int, help="override the config seed; the run is named <run_name>_s<seed>")
-    ap.add_argument("--replicate", type=int,
-                    help="same-seed replicate (prereg §11a D4); the run is named <run_name>_s<seed>r<n>")
+    ap.add_argument(
+        "--replicate",
+        type=int,
+        help="same-seed replicate (prereg §11a D4); the run is named <run_name>_s<seed>r<n>",
+    )
     args = ap.parse_args()
-    try:                                          # preregistration: results only from committed code
+    try:  # preregistration: results only from committed code
         git = require_clean_tree()
     except DirtyTreeError as exc:
         sys.exit(f"REFUSING TO TRAIN: {exc}")
@@ -41,14 +44,30 @@ def main() -> None:
     splits = json.loads((PROJECT_ROOT / cfg["data"]["splits"]).read_text())
     run = cfg["run_name"] + ("_quick" if args.quick else "")
     out_dir = ds_cfg["paths"]["results"] / "runs" / run / f"fold_{args.fold}"
-    device = pin_gpu(args.gpu)                    # physical GPU args.gpu, seen as cuda:0
+    device = pin_gpu(args.gpu)  # physical GPU args.gpu, seen as cuda:0
     log = setup_logging(ds_cfg["paths"]["logs"], f"07_train_{run}_fold{args.fold}")
 
-    metrics = train_fold(cfg, splits, args.fold, ds_cfg["paths"]["processed"] / cfg["data"]["preprocess_tag"],
-                         out_dir, device, log, quick=args.quick)
-    write_manifest(out_dir, "07_train", {"train": cfg, "dataset": ds_cfg},
-                   extra={"fold": args.fold, "device": device, "best_epoch": metrics["best_epoch"],
-                          "trained_from_commit": git["commit"]})
+    metrics = train_fold(
+        cfg,
+        splits,
+        args.fold,
+        ds_cfg["paths"]["processed"] / cfg["data"]["preprocess_tag"],
+        out_dir,
+        device,
+        log,
+        quick=args.quick,
+    )
+    write_manifest(
+        out_dir,
+        "07_train",
+        {"train": cfg, "dataset": ds_cfg},
+        extra={
+            "fold": args.fold,
+            "device": device,
+            "best_epoch": metrics["best_epoch"],
+            "trained_from_commit": git["commit"],
+        },
+    )
     log.info("Results in %s", out_dir)
 
 

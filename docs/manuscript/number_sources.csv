@@ -48,3 +48,18 @@ N12,C2 F1 median,paper-v1.1,results/revision/addendum/tables/d1_claim_checks.csv
 N12,F4 C1 pair,paper-v1.1,results/revision/addendum/tables/d1_claim_checks.csv,family=F4-between,median_diff,0.049,3
 N12,F4 C1 pair p Holm,paper-v1.1,results/revision/addendum/tables/d1_claim_checks.csv,family=F4-between,p_holm,0.005901,6
 N12,F4 C1 pair Siena,paper-v1.1,results/revision/addendum/tables/d1_claim_checks.csv,family=F4-between,siena_median,-0.034,3
+N13,ctxtf_aug legacy false alarms,paper-v1,results/revision/rescore/ctxtf_aug_bp0.5-45/per_subject_test.csv,sum,false_alarms,86,0
+N13,ctxtf_aug s42 false alarms,paper-v1,results/revision/rescore/ctxtf_aug_bp0.5-45_s42/per_subject_test.csv,sum,false_alarms,269,0
+N13,ctxtf_aug r1 false alarms,paper-v1.1,results/revision/addendum/d4/ctxtf_aug_bp0.5-45_s42r1/per_subject_test.csv,sum,false_alarms,110,0
+N13,ctxtf_aug r2 false alarms,paper-v1.1,results/revision/addendum/d4/ctxtf_aug_bp0.5-45_s42r2/per_subject_test.csv,sum,false_alarms,99,0
+N14,ctxtf Jaccard min,paper-v1.2,results/revision/addendum/e1/e1_seizure_agreement.csv,model=ctxtf_aug,jaccard:min,0.861,3
+N14,ctxtf Jaccard max,paper-v1.2,results/revision/addendum/e1/e1_seizure_agreement.csv,model=ctxtf_aug,jaccard:max,0.975,3
+N14,cnn Jaccard min,paper-v1.2,results/revision/addendum/e1/e1_seizure_agreement.csv,model=cnn1d_aug,jaccard:min,1.000,3
+N15,ctxtf Spearman ictal min,paper-v1.2,results/revision/addendum/e1/e1_window_agreement.csv,model=ctxtf_aug,spearman_ictal_only:min,0.683,3
+N15,ctxtf Spearman ictal max,paper-v1.2,results/revision/addendum/e1/e1_window_agreement.csv,model=ctxtf_aug,spearman_ictal_only:max,0.929,3
+N15,ctxtf Spearman top1 min,paper-v1.2,results/revision/addendum/e1/e1_window_agreement.csv,model=ctxtf_aug,spearman_ictal_plus_top1pct:min,0.138,3
+N15,ctxtf Spearman top1 max,paper-v1.2,results/revision/addendum/e1/e1_window_agreement.csv,model=ctxtf_aug,spearman_ictal_plus_top1pct:max,0.742,3
+N15,ctxtf Spearman top1 median,paper-v1.2,results/revision/addendum/e1/e1_window_agreement.csv,model=ctxtf_aug,spearman_ictal_plus_top1pct:median,0.210,3
+N15,cnn Spearman top1 min,paper-v1.2,results/revision/addendum/e1/e1_window_agreement.csv,model=cnn1d_aug,spearman_ictal_plus_top1pct:min,1.000,3
+N15,ctxtf Pearson min,paper-v1.2,results/revision/addendum/e1/e1_window_agreement.csv,model=ctxtf_aug,pearson_all_windows:min,0.483,3
+N15,ctxtf Pearson max,paper-v1.2,results/revision/addendum/e1/e1_window_agreement.csv,model=ctxtf_aug,pearson_all_windows:max,0.853,3

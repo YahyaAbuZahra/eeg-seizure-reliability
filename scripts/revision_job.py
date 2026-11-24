@@ -63,8 +63,17 @@ def main() -> int:
     p = sub.add_parser("tuar")
     p.add_argument("--gpu", required=True)
     # post-run addendum D1-D7 (prereg v1.3 §11a)
-    for name in ("verify-frozen", "claim-checks", "near-seizure-auprc", "f5-sensitivity", "training-curves",
-                 "addendum-report", "addendum-package", "e1", "e1-package"):
+    for name in (
+        "verify-frozen",
+        "claim-checks",
+        "near-seizure-auprc",
+        "f5-sensitivity",
+        "training-curves",
+        "addendum-report",
+        "addendum-package",
+        "e1",
+        "e1-package",
+    ):
         sub.add_parser(name)
     p = sub.add_parser("legacy-repro")
     p.add_argument("--model", required=True)

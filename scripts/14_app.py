@@ -39,9 +39,13 @@ def main() -> None:
         from eegrel.app.models import ModelRunner
         from eegrel.gpu import pin_gpu
 
-        runner = ModelRunner(pin_gpu(args.gpu))   # only that GPU is visible to this process
-    service = LabService(ds_cfg["paths"]["processed"] / tr_cfg["data"]["preprocess_tag"],
-                         ds_cfg["paths"]["results"], PROJECT_ROOT / tr_cfg["data"]["splits"], runner=runner)
+        runner = ModelRunner(pin_gpu(args.gpu))  # only that GPU is visible to this process
+    service = LabService(
+        ds_cfg["paths"]["processed"] / tr_cfg["data"]["preprocess_tag"],
+        ds_cfg["paths"]["results"],
+        PROJECT_ROOT / tr_cfg["data"]["splits"],
+        runner=runner,
+    )
     print(f"runs found: {[r['name'] for r in service.runs()]}", flush=True)
     print(f"open http://localhost:{args.port} (after SSH port forwarding)", flush=True)
     uvicorn.run(create_app(service), host=args.host, port=args.port, log_level="warning")

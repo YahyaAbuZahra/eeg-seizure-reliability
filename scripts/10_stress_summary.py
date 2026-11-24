@@ -47,17 +47,28 @@ def main() -> None:
 
     order = list(dict.fromkeys(cond["condition"]))
     pooled = cond.groupby("condition").agg(detected=("detected", "sum"), n_seizures=("n_seizures", "sum"))
-    agg = subj.groupby("condition").agg(
-        auroc=("window_auroc", "mean"), d_auroc=("d_auroc", "mean"), d_auroc_sd=("d_auroc", "std"),
-        fp_per_hour=("fp_per_hour", "mean"), d_fp_per_hour=("d_fp_per_hour", "mean"),
-        sensitivity=("sensitivity", "mean"), d_sensitivity=("d_sensitivity", "mean"),
-    ).join(pooled).reindex(order)
+    agg = (
+        subj.groupby("condition")
+        .agg(
+            auroc=("window_auroc", "mean"),
+            d_auroc=("d_auroc", "mean"),
+            d_auroc_sd=("d_auroc", "std"),
+            fp_per_hour=("fp_per_hour", "mean"),
+            d_fp_per_hour=("d_fp_per_hour", "mean"),
+            sensitivity=("sensitivity", "mean"),
+            d_sensitivity=("d_sensitivity", "mean"),
+        )
+        .join(pooled)
+        .reindex(order)
+    )
 
     fig, ax = plt.subplots(1, 3, figsize=(16, 0.32 * len(agg) + 1.5), sharey=True)
     y = np.arange(len(agg))
-    for a, col, title, color in ((ax[0], "d_auroc", "Δ window AUROC", "#2c6e9b"),
-                                 (ax[1], "d_sensitivity", "Δ event sensitivity", "#27ae60"),
-                                 (ax[2], "d_fp_per_hour", "Δ false alarms / hour", "#c0392b")):
+    for a, col, title, color in (
+        (ax[0], "d_auroc", "Δ window AUROC", "#2c6e9b"),
+        (ax[1], "d_sensitivity", "Δ event sensitivity", "#27ae60"),
+        (ax[2], "d_fp_per_hour", "Δ false alarms / hour", "#c0392b"),
+    ):
         a.barh(y, agg[col], color=color)
         a.axvline(0, c="k", lw=0.8)
         a.set_title(title)
@@ -80,15 +91,21 @@ def main() -> None:
 
     def fmt(v):
         return f"{v:+.3f}" if isinstance(v, float) else str(v)
-    lines = [f"# Stress tests — `{cfg['run_name']}`", "",
-             "Δ = perturbed − clean, averaged over test subjects (paired). "
-             "Threshold frozen from validation.", "",
-             "| condition | AUROC | ΔAUROC | Δsens | FP/h | ΔFP/h | seizures detected |",
-             "|---|---|---|---|---|---|---|"]
+
+    lines = [
+        f"# Stress tests — `{cfg['run_name']}`",
+        "",
+        "Δ = perturbed − clean, averaged over test subjects (paired). Threshold frozen from validation.",
+        "",
+        "| condition | AUROC | ΔAUROC | Δsens | FP/h | ΔFP/h | seizures detected |",
+        "|---|---|---|---|---|---|---|",
+    ]
     for c, r in agg.iterrows():
         det = f"{int(r.detected)}/{int(r.n_seizures)}"
-        lines.append(f"| {c} | {r.auroc:.3f} | {fmt(r.d_auroc)} | {fmt(r.d_sensitivity)} | "
-                     f"{r.fp_per_hour:.2f} | {fmt(r.d_fp_per_hour)} | {det} |")
+        lines.append(
+            f"| {c} | {r.auroc:.3f} | {fmt(r.d_auroc)} | {fmt(r.d_sensitivity)} | "
+            f"{r.fp_per_hour:.2f} | {fmt(r.d_fp_per_hour)} | {det} |"
+        )
     (sdir / "summary.md").write_text("\n".join(lines))
     print("\n".join(lines))
 

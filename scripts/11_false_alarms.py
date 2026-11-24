@@ -44,6 +44,7 @@ from eegrel.training.train import event_config  # noqa: E402
 def _md(df: pd.DataFrame) -> str:
     def cell(v):
         return f"{v:.3f}" if isinstance(v, float) else str(v)
+
     rows = ["| " + " | ".join(df.columns) + " |", "|" + "---|" * len(df.columns)]
     rows += ["| " + " | ".join(cell(v) for v in r) + " |" for r in df.itertuples(index=False)]
     return "\n".join(rows)
@@ -94,8 +95,7 @@ def main() -> None:
     fig, ax = plt.subplots(2, 1, figsize=(10, 6), sharex=True)
     ax[0].bar(hourly["hour"], hourly["recorded_hours"], color="#999")
     ax[0].set_ylabel("recorded hours")
-    ax[1].bar(hourly["hour"], hourly["fa_per_hour"],
-              color=np.where(hourly["night"], "#2c5d8a", "#e0a030"))
+    ax[1].bar(hourly["hour"], hourly["fa_per_hour"], color=np.where(hourly["night"], "#2c5d8a", "#e0a030"))
     ax[1].set_ylabel("false alarms / recorded hour")
     ax[1].set_xlabel(f"clock hour (blue = night {NIGHT_HOURS[0]}:00-{NIGHT_HOURS[1]:02d}:00)")
     ax[1].set_xticks(range(24))
@@ -129,25 +129,37 @@ def main() -> None:
     sig = fa.groupby("subject")[rel_cols + ["duration_s", "peak_prob"]].mean()
     sig["n_fa"] = fa.groupby("subject").size()
     sig["dominant"] = fa.groupby("subject")["dominant_band"].agg(
-        lambda s: s.value_counts().index[0] if s.notna().any() else "–")
+        lambda s: s.value_counts().index[0] if s.notna().any() else "–"
+    )
     sig = sig.sort_values("n_fa", ascending=False).reset_index()
     n_true = int((ev["kind"] == "true").sum())
     n_noclock = int(((ev["kind"] == "false_alarm") & ev["hour"].isna()).sum())
     lines = [
-        f"# False-alarm analysis — `{cfg['run_name']}`", "",
+        f"# False-alarm analysis — `{cfg['run_name']}`",
+        "",
         f"Detections: {len(ev)} ({n_true} true, {len(fa)} false alarms with clock time; "
-        f"{n_noclock} false alarms without a clock time).", "",
+        f"{n_noclock} false alarms without a clock time).",
+        "",
         f"Night = {NIGHT_HOURS[0]}:00-{NIGHT_HOURS[1]:02d}:00 "
-        "(a proxy for sleep; no sleep staging in CHB-MIT).", "",
-        "## Pooled night vs day", "",
+        "(a proxy for sleep; no sleep staging in CHB-MIT).",
+        "",
+        "## Pooled night vs day",
+        "",
         f"- recorded hours: night {night_h:.1f}, day {day_h:.1f}",
         f"- false alarms / hour: night {pooled['rate_night']:.2f}, day {pooled['rate_day']:.2f}",
-        f"- rate ratio night/day {pooled['rate_ratio']:.2f}, "
-        f"likelihood-ratio p = {pooled['p_value']:.2g}", "",
-        "## Per subject (night vs day)", "", _md(per_subj.sort_values("fa_night", ascending=False)), "",
-        "## Band signature of false alarms (mean relative power)", "", _md(sig), "",
-        "True detections for comparison: " + ", ".join(
-            f"{b} {ev.loc[ev['kind'] == 'true', f'rel_{b}'].mean():.2f}" for b in BANDS), "",
+        f"- rate ratio night/day {pooled['rate_ratio']:.2f}, likelihood-ratio p = {pooled['p_value']:.2g}",
+        "",
+        "## Per subject (night vs day)",
+        "",
+        _md(per_subj.sort_values("fa_night", ascending=False)),
+        "",
+        "## Band signature of false alarms (mean relative power)",
+        "",
+        _md(sig),
+        "",
+        "True detections for comparison: "
+        + ", ".join(f"{b} {ev.loc[ev['kind'] == 'true', f'rel_{b}'].mean():.2f}" for b in BANDS),
+        "",
         "Figures: `fa_by_hour.png`, `fa_band_signature.png`. "
         "Every event (file, onset, clock time) is in `events.csv` for clinical review.",
     ]

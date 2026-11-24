@@ -36,12 +36,14 @@ def main() -> None:
         sys.exit(f"no trained model in {fold_dir} — run step 07 first")
     out_dir = run_dir / "stress" / f"fold_{args.fold}"
     log = setup_logging(ds_cfg["paths"]["logs"], f"09_stress_{cfg['run_name']}_fold{args.fold}")
-    device = pin_gpu(args.gpu)                    # physical GPU args.gpu, seen as cuda:0
+    device = pin_gpu(args.gpu)  # physical GPU args.gpu, seen as cuda:0
 
-    run_stress_fold(cfg, st, fold_dir, ds_cfg["paths"]["processed"] / cfg["data"]["preprocess_tag"],
-                    out_dir, device, log)
-    write_manifest(out_dir, "09_stress_test", {"train": cfg, "stress": st, "dataset": ds_cfg},
-                   extra={"fold": args.fold})
+    run_stress_fold(
+        cfg, st, fold_dir, ds_cfg["paths"]["processed"] / cfg["data"]["preprocess_tag"], out_dir, device, log
+    )
+    write_manifest(
+        out_dir, "09_stress_test", {"train": cfg, "stress": st, "dataset": ds_cfg}, extra={"fold": args.fold}
+    )
     log.info("Results in %s", out_dir)
 
 

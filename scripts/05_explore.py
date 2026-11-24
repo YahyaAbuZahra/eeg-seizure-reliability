@@ -30,8 +30,9 @@ def main() -> None:
     ds = ProcessedDataset.load(ds_cfg["paths"]["processed"] / pp["tag"])
     out = ds_cfg["paths"]["results"] / "eda" / pp["tag"]
     log = setup_logging(ds_cfg["paths"]["logs"], "05_explore")
-    log.info("%d recordings, %d subjects, %d seizures",
-             len(ds.recordings), len(ds.subjects), len(ds.seizures))
+    log.info(
+        "%d recordings, %d subjects, %d seizures", len(ds.recordings), len(ds.subjects), len(ds.seizures)
+    )
     run_eda(ds, out, args.examples, log)
     write_manifest(out, "05_explore", {"dataset": ds_cfg, "preprocess": pp})
     log.info("Figures in %s", out)

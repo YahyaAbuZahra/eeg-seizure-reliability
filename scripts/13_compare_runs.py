@@ -28,14 +28,22 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from eegrel.config import load_config  # noqa: E402
 
 METRICS = ["window_auroc", "window_auprc", "sensitivity", "fp_per_hour", "event_f1"]
-KEY_STRESS = ["shuffle", "drop_random[n=9]", "drop_region[region=left_parasagittal]",
-              "drop_region[region=right_parasagittal]", "band_stop[band=delta]", "band_stop[band=beta]",
-              "emg[snr_db=-10]", "gaussian[snr_db=0]"]
+KEY_STRESS = [
+    "shuffle",
+    "drop_random[n=9]",
+    "drop_region[region=left_parasagittal]",
+    "drop_region[region=right_parasagittal]",
+    "band_stop[band=delta]",
+    "band_stop[band=beta]",
+    "emg[snr_db=-10]",
+    "gaussian[snr_db=0]",
+]
 
 
 def _md(df: pd.DataFrame) -> str:
     def cell(v):
         return f"{v:.3f}" if isinstance(v, float) else str(v)
+
     rows = ["| " + " | ".join(map(str, df.columns)) + " |", "|" + "---|" * len(df.columns)]
     rows += ["| " + " | ".join(cell(v) for v in r) + " |" for r in df.itertuples(index=False)]
     return "\n".join(rows)
@@ -73,9 +81,14 @@ def main() -> None:
         det = sum(json.loads(p.read_text())["test"]["event"]["detected"] for p in folds)
         n_sz = sum(json.loads(p.read_text())["test"]["event"]["n_seizures"] for p in folds)
         thr = [json.loads(p.read_text())["threshold"] for p in folds]
-        pooled.append({"run": run, "seizures_detected": f"{det}/{n_sz}",
-                       "thresholds": " ".join(f"{t:.2f}" for t in thr),
-                       **{m: s[m].mean() for m in METRICS}})
+        pooled.append(
+            {
+                "run": run,
+                "seizures_detected": f"{det}/{n_sz}",
+                "thresholds": " ".join(f"{t:.2f}" for t in thr),
+                **{m: s[m].mean() for m in METRICS},
+            }
+        )
         sp = rd / "stress" / "per_subject_all.csv"
         if sp.exists():
             st = pd.read_csv(sp)
@@ -98,24 +111,38 @@ def main() -> None:
             a = subj[subj["run"] == ref].set_index("subject")[m]
             b = subj[subj["run"] == run].set_index("subject")[m]
             diff, p, n = _paired(a, b)
-            tests.append({"run": run, "metric": m, f"mean_diff_vs_{ref}": diff,
-                          "wilcoxon_p": p, "n_subjects": n})
+            tests.append(
+                {"run": run, "metric": m, f"mean_diff_vs_{ref}": diff, "wilcoxon_p": p, "n_subjects": n}
+            )
 
-    lines = [f"# Run comparison (reference: `{ref}`)", "",
-             f"Subject-level means over {subj['subject'].nunique()} test subjects "
-             "(each subject counted once).", "",
-             _md(pd.DataFrame(pooled)), ""]
+    lines = [
+        f"# Run comparison (reference: `{ref}`)",
+        "",
+        f"Subject-level means over {subj['subject'].nunique()} test subjects (each subject counted once).",
+        "",
+        _md(pd.DataFrame(pooled)),
+        "",
+    ]
     if tests:
-        lines += ["## Paired differences vs. reference (Wilcoxon signed-rank, per subject)", "",
-                  _md(pd.DataFrame(tests)), ""]
+        lines += [
+            "## Paired differences vs. reference (Wilcoxon signed-rank, per subject)",
+            "",
+            _md(pd.DataFrame(tests)),
+            "",
+        ]
     if stress:
         sd = pd.DataFrame(stress).pivot(index="condition", columns="run", values="delta_auroc")
         sd = sd.reindex(KEY_STRESS)[[n for n in names if n in sd.columns]]
         sd.to_csv(out / "stress_deltas.csv")
-        lines += ["## Stress tests: ΔAUROC vs. each run's own clean score", "",
-                  "Note: drop_* and emg resemble the v6 augmentations (in-distribution for those runs); "
-                  "shuffle, band_stop and gaussian were never seen in training.", "",
-                  _md(sd.reset_index()), ""]
+        lines += [
+            "## Stress tests: ΔAUROC vs. each run's own clean score",
+            "",
+            "Note: drop_* and emg resemble the v6 augmentations (in-distribution for those runs); "
+            "shuffle, band_stop and gaussian were never seen in training.",
+            "",
+            _md(sd.reset_index()),
+            "",
+        ]
         fig, ax = plt.subplots(figsize=(10, 5))
         x = np.arange(len(sd))
         wd = 0.8 / sd.shape[1]
@@ -131,10 +158,18 @@ def main() -> None:
         plt.close(fig)
     if lat:
         la = pd.concat(lat, ignore_index=True)
-        lines += ["## Laterality of IG evidence on ictal windows", "",
-                  _md(la.groupby("run")[["laterality_index", "para_LI"]].agg(["mean", "std"])
-                      .round(3).reset_index().set_axis(["run", "LI mean", "LI sd", "para_LI mean",
-                                                        "para_LI sd"], axis=1)), ""]
+        lines += [
+            "## Laterality of IG evidence on ictal windows",
+            "",
+            _md(
+                la.groupby("run")[["laterality_index", "para_LI"]]
+                .agg(["mean", "std"])
+                .round(3)
+                .reset_index()
+                .set_axis(["run", "LI mean", "LI sd", "para_LI mean", "para_LI sd"], axis=1)
+            ),
+            "",
+        ]
 
     fig, axes = plt.subplots(1, len(METRICS), figsize=(4 * len(METRICS), 4))
     for ax, m in zip(axes, METRICS, strict=True):

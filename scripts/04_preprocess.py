@@ -35,12 +35,18 @@ def main() -> None:
     log = setup_logging(ds["paths"]["logs"], "04_preprocess")
     log.info("Preprocessing %s -> %s with %d workers", raw_dir, out_dir, args.n_jobs)
 
-    rec = run_preprocessing(ds, pp, raw_dir, out_dir, log, n_jobs=args.n_jobs,
-                            cases=args.cases, overwrite=args.overwrite)
-    write_manifest(out_dir, "04_preprocess", {"dataset": ds, "preprocess": pp}, extra={
-        "n_recordings": int(rec["status"].isin(["ok", "cached"]).sum()),
-        "n_failed": int((rec["status"] == "error").sum()),
-    })
+    rec = run_preprocessing(
+        ds, pp, raw_dir, out_dir, log, n_jobs=args.n_jobs, cases=args.cases, overwrite=args.overwrite
+    )
+    write_manifest(
+        out_dir,
+        "04_preprocess",
+        {"dataset": ds, "preprocess": pp},
+        extra={
+            "n_recordings": int(rec["status"].isin(["ok", "cached"]).sum()),
+            "n_failed": int((rec["status"] == "error").sum()),
+        },
+    )
     log.info("Done. Open %s", out_dir / "preprocess_report.md")
 
 
