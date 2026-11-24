@@ -1,10 +1,11 @@
 # Preregistration — revision after the technical audit (Phases 1–5)
 
-Version 1.3 · 2026-11-09 · Status: v1.0 (commit `a4494be`, tag `prereg-v1.0`) **approved by the
+Version 1.4 · 2026-11-24 · Status: v1.0 (commit `a4494be`, tag `prereg-v1.0`) **approved by the
 supervisor**; v1.1 adds amendments A1–A4 (tag `prereg-v1.1`); v1.2 adds amendments B1–B5 (tag
 `prereg-v1.2`). All were committed before any Phase 1–5 code or experiment. v1.3 adds the
 post-run addendum D1–D7 (§11a, tag `prereg-v1.3`), decided by the supervisor after reading the
-`paper-v1` results and committed before any addendum code. Any later change is recorded in the amendment log (§12) with its date,
+`paper-v1` results and committed before any addendum code. v1.4 adds E1 (post hoc, §11a, tag
+`prereg-v1.4`), committed before its code. Any later change is recorded in the amendment log (§12) with its date,
 reason and the commit that introduced it. Nothing in this document may be edited silently.
 
 ---
@@ -411,6 +412,22 @@ same cluster bootstrap. A leave-one-subject-out range of the difference is repor
 AUPRC per epoch (`history.csv`). Per model: the share of folds with best epoch ≤ 3. Reported as a
 limitation; no correction (§4).
 
+**E1 — replicate agreement (post hoc, descriptive; supervisor review of `paper-v1.1`,
+2026-11-24).** Added after the D4 results were seen, so it is labelled *post hoc* everywhere and
+supports no claim. For every pair of same-model, same-seed runs (`ctxtf_aug`: legacy, s42, r1, r2
+→ 6 pairs; `cnn1d_aug`: legacy, s42, r1 → 3 pairs, the deterministic reference), on the CHB-MIT
+test seizures and windows:
+- (a) **Seizure agreement:** each run's set of detected seizures at its own threshold on the common
+  grid (`per_seizure_test.csv`). Reported: Jaccard |A∩B| / |A∪B|, and the numbers detected by
+  both, by A only and by B only (of 198).
+- (b) **Window agreement where it matters:** Spearman ρ over the ictal windows plus the non-ictal
+  windows that fall in the top 1 % of non-ictal scores of either run (union). Also reported: ρ on
+  ictal windows only, and Pearson r over all windows (as in D4) for reference. The window sets must
+  be identical between the two runs.
+It runs from tag `paper-v1.2`, reads the frozen `paper-v1` and `paper-v1.1` outputs (gate h is
+extended to the `paper-v1.1` package, SHA-256 `332035223ea6e6f9…`), and writes
+`results/revision/addendum/e1/`.
+
 ## 12. Amendment log
 
 | Date | Commit | Section | Change | Reason |
@@ -426,3 +443,4 @@ limitation; no correction (§4).
 | 2026-10-29 | `prereg-v1.2` | §10 | **B4:** TUAR analysis only if `TUAR_DIR` is provided; never downloaded automatically; otherwise skipped, with the restricted EMG claim. | TUAR requires registration. |
 | 2026-10-29 | `prereg-v1.2` | §10a | **B5:** unattended single pipeline with automatic gates, a report-only seed-42 flag, and an independent verification step; per-phase review replaced by one final review. | Supervisor: change of plan. |
 | 2026-11-09 | `prereg-v1.3` | §11a (new) | **D1–D7:** post-run addendum: claim checks in the pipeline; post-hoc mean-sign appendix; legacy-prediction reproduction (gate i); same-seed replicates; AUPRC without near-seizure windows; F5 without chb12; training curves. No rule of §5–§7 changed. | Supervisor review of the `paper-v1` results (2026-11-09). |
+| 2026-11-24 | `prereg-v1.4` | §11a | **E1 (post hoc):** replicate agreement for same-seed runs (seizure Jaccard; Spearman over ictal + top-1 % non-ictal windows). Descriptive, no claim. | Supervisor review of the `paper-v1.1` results (2026-11-24). |
