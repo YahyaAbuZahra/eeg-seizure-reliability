@@ -1,11 +1,12 @@
 # Preregistration — revision after the technical audit (Phases 1–5)
 
-Version 1.4 · 2026-11-24 · Status: v1.0 (commit `a4494be`, tag `prereg-v1.0`) **approved by the
+Version 1.5 · 2026-11-24 · Status: v1.0 (commit `a4494be`, tag `prereg-v1.0`) **approved by the
 supervisor**; v1.1 adds amendments A1–A4 (tag `prereg-v1.1`); v1.2 adds amendments B1–B5 (tag
 `prereg-v1.2`). All were committed before any Phase 1–5 code or experiment. v1.3 adds the
 post-run addendum D1–D7 (§11a, tag `prereg-v1.3`), decided by the supervisor after reading the
 `paper-v1` results and committed before any addendum code. v1.4 adds E1 (post hoc, §11a, tag
-`prereg-v1.4`), committed before its code. Any later change is recorded in the amendment log (§12) with its date,
+`prereg-v1.4`), committed before its code. v1.5 adds G1 (post-hoc Siena annotation sensitivity analysis, §11b, tag `prereg-v1.5`) and a
+clarification of the word "supervisor" used in this document (§11b), committed before any G1 code. Any later change is recorded in the amendment log (§12) with its date,
 reason and the commit that introduced it. Nothing in this document may be edited silently.
 
 ---
@@ -428,6 +429,50 @@ It runs from tag `paper-v1.2`, reads the frozen `paper-v1` and `paper-v1.1` outp
 extended to the `paper-v1.1` package, SHA-256 `332035223ea6e6f9…`), and writes
 `results/revision/addendum/e1/`.
 
+## 11b. Clarification and Siena annotation sensitivity analysis (v1.5, 2026-11-24)
+
+**Clarification of "supervisor".** Throughout this document, "the supervisor" denotes the reviewer
+of the study design, the amendments and the post-run checks. That reviewer was an AI assistant
+(Claude, Anthropic) used in a review session separate from the implementation; there was no human
+supervisor. Every decision recorded here, including every "approved by the supervisor", was taken
+by the author. The earlier text is left unchanged, because this document is never edited silently.
+
+**Finding that motivates G1 (seen after the results).** The Siena database lists 47 seizures; the
+loader kept 40 (`data/processed/siena_bp0.5-45/annotation_problems.csv`, `paper-v1` package). The
+seven losses are text errors in the source annotation files, not judgements:
+
+| Subject | Seizure | Source text | Loader result |
+|---|---|---|---|
+| PN01 | 1, 2 | file-level "Registration start time: 19.00.44" written before the seizure blocks; file named `PN01.edf` | both "missing times" |
+| PN06 | 1, 2, 4 | file names written `PNO6-1.edf`, `PNO6-2.edf`, `PNO6-4.edf` (letter O) | "not found — seizure not used" |
+| PN10 | 7 | "Registration start time:1 6.49.25" (stray space) | read as 01.06.49; onset beyond the recording |
+| PN12 | 2 | no registration line; same file as seizure 1 (`PN12-1.2.edf`, start 15.51.31) | "missing times" |
+
+As a consequence PN01 entered every Siena analysis with no seizure.
+
+**G1 — Siena with corrected annotations (post hoc, sensitivity analysis).** Decided by the author
+on 2026-11-24, after the results were seen; it changes no preregistered result.
+- **Primary stays as run.** The preregistered Siena results (F3, the Siena columns of the main
+  table, the claim-rule Siena checks) remain those of `paper-v1` with 40 seizures.
+- **Corrections** are listed one by one in `configs/siena_annotation_corrections.csv` (subject,
+  file, seizure number, onset and offset in seconds from the file start, the source text, the
+  reason). Onsets and offsets are computed as in the loader: clock time minus the registration
+  start of the file, modulo 24 h. The corrected table must hold 47 seizures with no duplicates.
+- **What is recomputed**, from the saved Siena predictions (no retraining, no new inference): the
+  A2 per-fold-model rescoring for all 12 models × 3 seeds; F3 (C1, C3, C6, event F1, Holm over 3,
+  same verdict rule); the Siena main table; the Siena per-subject window AUPRC comparison for C1
+  and C3 (the claim-rule direction check). Siena stress tests and D5 on Siena are not recomputed;
+  this is stated.
+- **Reporting.** Both versions are reported side by side, labelled "as preregistered (40
+  seizures)" and "corrected annotations (47 seizures, post hoc)". G1 can support no new claim; a
+  claim whose Siena direction reverses under G1 is reported with that caveat.
+- **Unchanged:** the annotation choices the loader already made for seizures it did read (PN10
+  seizure 2: first of two end times; PN10 seizure 3: clinical onset; PN00 seizure 3: offset clipped
+  to the recording end).
+
+It runs from tag `paper-v1.3`, verifies the frozen `paper-v1` outputs (gate h), and writes
+`results/revision/siena_g1/`.
+
 ## 12. Amendment log
 
 | Date | Commit | Section | Change | Reason |
@@ -444,3 +489,4 @@ extended to the `paper-v1.1` package, SHA-256 `332035223ea6e6f9…`), and writes
 | 2026-10-29 | `prereg-v1.2` | §10a | **B5:** unattended single pipeline with automatic gates, a report-only seed-42 flag, and an independent verification step; per-phase review replaced by one final review. | Supervisor: change of plan. |
 | 2026-11-09 | `prereg-v1.3` | §11a (new) | **D1–D7:** post-run addendum: claim checks in the pipeline; post-hoc mean-sign appendix; legacy-prediction reproduction (gate i); same-seed replicates; AUPRC without near-seizure windows; F5 without chb12; training curves. No rule of §5–§7 changed. | Supervisor review of the `paper-v1` results (2026-11-09). |
 | 2026-11-24 | `prereg-v1.4` | §11a | **E1 (post hoc):** replicate agreement for same-seed runs (seizure Jaccard; Spearman over ictal + top-1 % non-ictal windows). Descriptive, no claim. | Supervisor review of the `paper-v1.1` results (2026-11-24). |
+| 2026-11-24 | `prereg-v1.5` | §11b (new) | Clarification: "supervisor" in this document denotes an AI assistant used in a separate review session; all decisions were the author's. **G1 (post hoc):** Siena sensitivity analysis with 7 corrected annotations (47 seizures), rescoring only; preregistered Siena results stay primary. | Seven Siena seizures lost to text errors in the source annotation files (found 2026-11-24). |
