@@ -418,3 +418,39 @@ def build_e1_phases() -> list[tuple[str, str, list[Job]]]:
         ("P", "E1 package", Job("e1/package", "P", _j("e1-package"), est_min=2)),
     ]
     return [(ph, title, [job]) for ph, title, job in jobs]
+
+
+# ----------------------------------------------------------------------------- G1 (post hoc, prereg v1.5)
+G1_STATE = REV / "siena_g1" / "state"
+
+
+def build_g1_phases() -> list[tuple[str, str, list[Job]]]:
+    """Siena with corrected annotations: gate h, rescoring of every model and seed, tables, package."""
+    return [
+        (
+            "h",
+            "Gate h — frozen paper-v1 outputs identical to the returned package",
+            [Job("h/verify-frozen", "h", _j("verify-frozen"), est_min=20, kind="verify-frozen")],
+        ),
+        (
+            "G",
+            "G1 — Siena rescoring with corrected annotations (all models, all seeds)",
+            [
+                Job(
+                    f"g1-rescore/{m}/s{s}",
+                    "G",
+                    _j("g1-rescore", "--model", m, "--seed", str(s)),
+                    est_min=3,
+                    kind="g1-rescore",
+                )
+                for m in ALL_MODELS
+                for s in SEEDS
+            ],
+        ),
+        (
+            "T",
+            "G1 — tables (F3, Siena main table, Siena AUPRC for C1/C3), side by side with the prereg",
+            [Job("g1/tables", "T", _j("g1-tables"), est_min=3, kind="g1-tables")],
+        ),
+        ("P", "G1 package", [Job("g1/package", "P", _j("g1-package"), est_min=1)]),
+    ]

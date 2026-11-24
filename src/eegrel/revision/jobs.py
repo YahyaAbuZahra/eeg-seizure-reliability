@@ -321,9 +321,13 @@ def job_siena_predict(model: str, seed: int, fold: int, gpu: str, log: logging.L
     log.info("Siena predictions %s fold %d: %d recordings", run, fold, len(preds))
 
 
-def job_siena_rescore(model: str, seed: int, log: logging.Logger) -> None:
+def job_siena_rescore(
+    model: str, seed: int, log: logging.Logger, seizures: pd.DataFrame | None = None, root: Path | None = None
+) -> None:
     """A2: each fold model with its own threshold; per-subject means over fold models (primary);
-    the 5-model probability ensemble with the median threshold (secondary, descriptive)."""
+    the 5-model probability ensemble with the median threshold (secondary, descriptive).
+    `seizures` / `root` (G1, prereg v1.5): relabel with another seizure table and write under `root`;
+    the saved predictions are always read from results/revision/siena/pred."""
     from dataclasses import replace
 
     from ..evaluation.calibration import load_split
@@ -336,12 +340,32 @@ def job_siena_rescore(model: str, seed: int, log: logging.Logger) -> None:
     cfg = load_run_config(MODELS[model].config, seed)
     ecfg, from_s = event_config(cfg), evaluable_from(cfg)
     sz, dur = catalogue(SIENA_PROCESSED)
+    changed: set[str] = set()
+    if seizures is not None:
+
+        def _set(t: pd.DataFrame) -> set:
+            return {
+                (str(f), float(a), float(b))
+                for f, a, b in zip(t["file"], t["start_s"], t["end_s"], strict=True)
+            }
+
+        changed = {t[0] for t in _set(sz) ^ _set(seizures)}
+        sz = seizures
     thr = load_thresholds()[run]
-    out = REV / "siena" / "rescore" / run
+    out = (root if root is not None else REV / "siena") / "rescore" / run
     out.mkdir(parents=True, exist_ok=True)
     rows, pooled, sz_pooled, preds_by_fold = [], [], [], {}
     for k in FOLDS:
         p = load_split(REV / "siena" / "pred" / run / f"fold_{k}", "test", sz, cfg["data"]["window_s"], dur)
+        if seizures is not None:  # G1: window labels follow the corrected seizure table too
+            from ..data.windows import window_labels
+
+            w, ov = cfg["data"]["window_s"], cfg["data"]["label_overlap"]
+            relab = [replace(r, labels=window_labels(r.starts_s, w, r.seizures, ov)) for r in p]
+            for r0, r1 in zip(p, relab, strict=True):  # unchanged files must keep their saved labels exactly
+                if r0.file not in changed and not np.array_equal(r0.labels, r1.labels):
+                    raise MissingOutputError(f"G1: relabelling changed {r0.file}, which has no correction")
+            p = relab
         preds_by_fold[k] = p
         recs = restrict_to_evaluable(p, from_s)
         r = subject_rows(recs, thr[k], ecfg, k)

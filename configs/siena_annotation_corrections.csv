@@ -1,0 +1,8 @@
+subject,file,seizure_idx,start_s,end_s,registration_start,seizure_start,seizure_end,reason
+PN01,PN01-1.edf,1,10218,10272,19.00.44,21:51:02,21.51.56,file-level registration start written before the seizure blocks; file named PN01.edf (only EDF is PN01-1.edf)
+PN01,PN01-1.edf,2,46353,46427,19.00.44,07.53.17,07.54.31,as seizure 1; onset after midnight (modulo 24 h)
+PN06,PN06-1.edf,1,5583,5647,04.21.22,05.54.25,05.55.29,file name written PNO6-1.edf (letter O)
+PN06,PN06-2.edf,2,8860,8929,21.11.29,23.39.09,23.40.18,file name written PNO6-2.edf (letter O)
+PN06,PN06-4.edf,4,5939,6002,11.16.09,12.55.08,12.56.11,file name written PNO6-4.edf (letter O)
+PN10,PN10-7.8.9.edf,7,2748,2796,16.49.25,17.35.13,17.36.01,registration start written "1 6.49.25" (stray space) and read as 01.06.49
+PN12,PN12-1.2.edf,2,9570,9638,15.51.31,18.31.01,18.32.09,no registration line; same file as seizure 1 (registration start 15.51.31)

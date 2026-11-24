@@ -36,7 +36,7 @@ IN_DIST = ("emg", "drop_random", "drop_region")
 
 
 # ----------------------------------------------------------------------------- loading
-def per_subject(run: str, source: str = "chb") -> pd.DataFrame:
+def per_subject(run: str, source: str = "chb", siena_root: Path | None = None) -> pd.DataFrame:
     if source == "chb":
         d = REV / "rescore" / run
         t = pd.read_csv(d / "per_subject_test.csv")
@@ -44,12 +44,12 @@ def per_subject(run: str, source: str = "chb") -> pd.DataFrame:
         if mf.exists():
             t = t.merge(pd.read_csv(mf), on="subject", how="left")
     else:
-        t = pd.read_csv(REV / "siena" / "rescore" / run / "per_subject_mean_over_folds.csv")
+        t = pd.read_csv((siena_root or REV / "siena") / "rescore" / run / "per_subject_mean_over_folds.csv")
     return t.set_index("subject")
 
 
-def seed_avg(model: str, source: str = "chb", seeds=SEEDS) -> pd.DataFrame:
-    frames = [per_subject(run_name(model, s), source) for s in seeds]
+def seed_avg(model: str, source: str = "chb", seeds=SEEDS, siena_root: Path | None = None) -> pd.DataFrame:
+    frames = [per_subject(run_name(model, s), source, siena_root) for s in seeds]
     cols = sorted(set.intersection(*[set(f.select_dtypes("number").columns) for f in frames]))
     stacked = pd.concat([f[cols] for f in frames], keys=list(seeds), names=["seed", "subject"])
     return stacked.groupby("subject").mean()  # NaN-skipping mean over seeds
@@ -168,13 +168,13 @@ def matched_fp_table() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def comparison_rows(comps, metric: str, source: str = "chb") -> list[dict]:
+def comparison_rows(comps, metric: str, source: str = "chb", siena_root: Path | None = None) -> list[dict]:
     rows = []
     cache: dict[str, pd.DataFrame] = {}
     for cid, b, a in comps:
         for m in (a, b):
             if m not in cache:
-                cache[m] = seed_avg(m, source)
+                cache[m] = seed_avg(m, source, siena_root=siena_root)
         col = metric if metric in cache[a] else None
         if col is None:
             rows.append({"id": cid, "B": b, "A": a, "metric": metric, "n": 0, "wilcoxon_p": np.nan})
@@ -239,15 +239,18 @@ def context_curve() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def siena_tables(chb_f1: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+def siena_tables(
+    chb_f1: pd.DataFrame, siena_root: Path | None = None
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    root = siena_root or REV / "siena"
     rows = []
     for m in ALL_MODELS:
         pooled = pd.concat(
-            [pd.read_csv(REV / "siena" / "rescore" / run_name(m, s) / "pooled_by_fold.csv") for s in SEEDS]
+            [pd.read_csv(root / "rescore" / run_name(m, s) / "pooled_by_fold.csv") for s in SEEDS]
         )
-        a = seed_avg(m, "siena")
+        a = seed_avg(m, "siena", siena_root=siena_root)
         ens = [
-            json.loads((REV / "siena" / "rescore" / run_name(m, s) / "ensemble_pooled.json").read_text())
+            json.loads((root / "rescore" / run_name(m, s) / "ensemble_pooled.json").read_text())
             for s in SEEDS
         ]
         rows.append(
@@ -265,7 +268,7 @@ def siena_tables(chb_f1: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.D
         )
     main = pd.DataFrame(rows)
     comps = [c for c in F1 if c[0] in F3]
-    f3 = family_table(comparison_rows(comps, "event_f1", "siena"))
+    f3 = family_table(comparison_rows(comps, "event_f1", "siena", siena_root))
     chb_sign = chb_f1.set_index("id")["median_diff"].apply(np.sign)
 
     def verdict(r):
@@ -278,7 +281,7 @@ def siena_tables(chb_f1: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.D
     ens_rows = []
     for m in ALL_MODELS:
         for s in SEEDS:
-            e = json.loads((REV / "siena" / "rescore" / run_name(m, s) / "ensemble_pooled.json").read_text())
+            e = json.loads((root / "rescore" / run_name(m, s) / "ensemble_pooled.json").read_text())
             ens_rows.append({"model": m, "seed": s, **e})
     return main, f3, pd.DataFrame(ens_rows)
 

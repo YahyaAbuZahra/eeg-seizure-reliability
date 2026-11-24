@@ -56,6 +56,11 @@ def main() -> int:
     p = sub.add_parser("siena-rescore")
     p.add_argument("--model", required=True)
     p.add_argument("--seed", type=int, required=True)
+    p = sub.add_parser("g1-rescore")
+    p.add_argument("--model", required=True)
+    p.add_argument("--seed", type=int, required=True)
+    sub.add_parser("g1-tables")
+    sub.add_parser("g1-package")
     p = sub.add_parser("explain")
     p.add_argument("--run", required=True)
     p.add_argument("--fold", type=int, required=True)
@@ -108,6 +113,13 @@ def main() -> int:
             jobs.job_siena_predict(a.model, a.seed, a.fold, a.gpu, log)
         elif a.cmd == "siena-rescore":
             jobs.job_siena_rescore(a.model, a.seed, log)
+        elif a.cmd in ("g1-rescore", "g1-tables", "g1-package"):
+            from eegrel.revision import g1
+
+            if a.cmd == "g1-rescore":
+                g1.job_g1_rescore(a.model, a.seed, log)
+            else:
+                getattr(g1, {"g1-tables": "job_g1_tables", "g1-package": "job_g1_package"}[a.cmd])(log)
         elif a.cmd == "stress":
             jobs.job_stress(a.model, a.seed, a.fold, a.gpu, a.dataset, log)
         elif a.cmd == "explain":
