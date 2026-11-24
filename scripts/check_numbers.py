@@ -99,7 +99,7 @@ def main() -> int:
     ap.add_argument("--root-v11", type=Path, required=True)
     ap.add_argument("--root-v12", type=Path, required=True)
     a = ap.parse_args()
-    roots = {"paper-v1": a.root_v1, "paper-v1.1": a.root_v11, "paper-v1.2": a.root_v12}
+    roots = {"paper-v1": a.root_v1, "paper-v1.1": a.root_v11, "paper-v1.2": a.root_v12, "repo": HERE}
     bad = 0
     m = pd.read_csv(HERE / "docs/manuscript/number_sources.csv", dtype={"expected": str})
     for r in m.itertuples():

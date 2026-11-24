@@ -63,3 +63,10 @@ N15,ctxtf Spearman top1 median,paper-v1.2,results/revision/addendum/e1/e1_window
 N15,cnn Spearman top1 min,paper-v1.2,results/revision/addendum/e1/e1_window_agreement.csv,model=cnn1d_aug,spearman_ictal_plus_top1pct:min,1.000,3
 N15,ctxtf Pearson min,paper-v1.2,results/revision/addendum/e1/e1_window_agreement.csv,model=ctxtf_aug,pearson_all_windows:min,0.483,3
 N15,ctxtf Pearson max,paper-v1.2,results/revision/addendum/e1/e1_window_agreement.csv,model=ctxtf_aug,pearson_all_windows:max,0.853,3
+N16,CNN1D parameters,repo,docs/manuscript/derived/model_sizes.csv,model=cnn1d,parameters,244449,0
+N16,EEGNet parameters,repo,docs/manuscript/derived/model_sizes.csv,model=eegnet,parameters,2417,0
+N16,conv encoder parameters,repo,docs/manuscript/derived/model_sizes.csv,model=ctx_cnn,parameters,2137857,0
+N16,Transformer parameters,repo,docs/manuscript/derived/model_sizes.csv,model=ctxtf_aug,parameters,4246273,0
+N17,subjects ever validation,repo,docs/manuscript/derived/validation_recurrence.csv,count_rows,,15,0
+N17,max folds as validation,repo,docs/manuscript/derived/validation_recurrence.csv,subject=chb02,folds_as_validation,3,0
+N17,chb05 folds as validation,repo,docs/manuscript/derived/validation_recurrence.csv,subject=chb05,folds_as_validation,3,0

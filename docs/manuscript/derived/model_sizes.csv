@@ -1,0 +1,13 @@
+model,config,input_s,parameters
+cnn1d,train.yaml,4.0,244449
+cnn1d_aug,train_cnn1d_aug.yaml,4.0,244449
+eegnet,train_eegnet.yaml,4.0,2417
+cnn1d_aug_mo,train_cnn1d_aug_mo.yaml,4.0,244449
+ctx_cnn_4s,train_ctx_cnn_4s.yaml,4.0,2137857
+ctx_cnn,train_ctx_cnn.yaml,60.0,2137857
+ctxtf_4s,train_ctxtf_4s.yaml,4.0,4246273
+ctxtf_aug,train_ctx_transformer.yaml,60.0,4246273
+ctxtf_16s,train_ctxtf_16s.yaml,16.0,4246273
+ctxtf_30s,train_ctxtf_30s.yaml,30.0,4246273
+ctxtf_causal,train_ctxtf_causal.yaml,60.0,4246273
+ctxtf_4s_causal,train_ctxtf_4s_causal.yaml,4.0,4246273

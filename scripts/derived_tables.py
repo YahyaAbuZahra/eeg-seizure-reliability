@@ -53,6 +53,57 @@ def replicate_summary(roots: dict[str, Path]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+CONFIGS = {
+    "cnn1d": "train.yaml",
+    "cnn1d_aug": "train_cnn1d_aug.yaml",
+    "eegnet": "train_eegnet.yaml",
+    "cnn1d_aug_mo": "train_cnn1d_aug_mo.yaml",
+    "ctx_cnn_4s": "train_ctx_cnn_4s.yaml",
+    "ctx_cnn": "train_ctx_cnn.yaml",
+    "ctxtf_4s": "train_ctxtf_4s.yaml",
+    "ctxtf_aug": "train_ctx_transformer.yaml",
+    "ctxtf_16s": "train_ctxtf_16s.yaml",
+    "ctxtf_30s": "train_ctxtf_30s.yaml",
+    "ctxtf_causal": "train_ctxtf_causal.yaml",
+    "ctxtf_4s_causal": "train_ctxtf_4s_causal.yaml",
+}
+
+
+def model_sizes() -> pd.DataFrame:
+    """Trainable parameters of every model, built from its config at this commit (18 channels, 256 Hz)."""
+    import yaml
+
+    from eegrel.models import build_model
+
+    rows = []
+    for model, cfg_name in CONFIGS.items():
+        cfg = yaml.safe_load((HERE / "configs" / cfg_name).read_text())
+        ctx = float(cfg["data"].get("context_s") or cfg["data"].get("window_s", 4.0))
+        net = build_model(
+            cfg["model"]["name"], 18, int(round(ctx * 256)), 256.0, **(cfg["model"].get("params") or {})
+        )
+        rows.append(
+            {
+                "model": model,
+                "config": cfg_name,
+                "input_s": ctx,
+                "parameters": sum(p.numel() for p in net.parameters() if p.requires_grad),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def validation_recurrence(root_v1: Path) -> pd.DataFrame:
+    """How often each subject is a validation subject across the 5 folds (paper-v1 split snapshot)."""
+    import json
+
+    folds = json.loads((root_v1 / "results/revision/final_snapshot.json").read_text())["splits"]["content"][
+        "folds"
+    ]
+    n = pd.Series([s for f in folds for s in f["val"]]).value_counts()
+    return n.rename_axis("subject").reset_index(name="folds_as_validation")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--root-v1", type=Path, required=True)
@@ -62,6 +113,11 @@ def main() -> None:
     t = replicate_summary({"v1": a.root_v1, "v11": a.root_v11})
     t.to_csv(OUT / "d4_replicate_summary.csv", index=False)
     print(t.to_string(index=False))
+    v = validation_recurrence(a.root_v1)
+    v.to_csv(OUT / "validation_recurrence.csv", index=False)
+    m = model_sizes()
+    m.to_csv(OUT / "model_sizes.csv", index=False)
+    print(m.to_string(index=False))
 
 
 if __name__ == "__main__":
