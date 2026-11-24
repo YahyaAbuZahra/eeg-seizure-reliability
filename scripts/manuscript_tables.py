@@ -170,26 +170,37 @@ def t_f4_between(v1: Path) -> str:
     return md(pd.DataFrame(rows))
 
 
+FAMILIES = {
+    "CNN1D": ["cnn1d", "cnn1d_aug", "cnn1d_aug_mo"],
+    "EEGNet": ["eegnet"],
+    "Conv encoder (± Transformer)": [m for m in MODELS if m.startswith("ctx")],
+}
+
+
 def t_ig_ablation(v1: Path) -> str:
     ig = pd.read_csv(v1 / "results/revision/tables/ig_shares.csv")
     ig = ig[(ig.group == "ictal") & ig.model.isin(MODELS)]
     ab = pd.read_csv(v1 / "results/revision/tables/F4_within_model.csv")
     ab = ab[(ab.metric == "d_auroc") & ab.model.isin(MODELS)]
+
+    def rng(x: pd.Series) -> str:
+        return f3(x.iloc[0]) if len(x) == 1 else f"{f3(x.median())} [{f3(x.min())}, {f3(x.max())}]"
+
     rows = []
-    for b in BANDS:
-        sh = ig[f"tgt_spec_{b}"]
-        d = ab[ab.condition == f"band_stop[band={b}]"]
-        neg = d[(d.significant_holm) & (d.median_diff < 0)]
-        rows.append(
-            {
-                "Band": b,
-                "IG share, ictal (median [range] over 12 models)": f"{f3(sh.median())} "
-                f"[{f3(sh.min())}, {f3(sh.max())}]",
-                "Band-stop ΔAUROC (median [range])": f"{f3(d.median_diff.median())} "
-                f"[{f3(d.median_diff.min())}, {f3(d.median_diff.max())}]",
-                "Models with Holm-significant loss": f"{len(neg)} / {len(d)}",
-            }
-        )
+    for fam, models in FAMILIES.items():
+        for b in BANDS:
+            sh = ig[ig.model.isin(models)][f"tgt_spec_{b}"]
+            d = ab[ab.model.isin(models) & (ab.condition == f"band_stop[band={b}]")]
+            neg = d[(d.significant_holm) & (d.median_diff < 0)]
+            rows.append(
+                {
+                    "Family (models)": f"{fam} ({len(models)})",
+                    "Band": b,
+                    "IG share, ictal": rng(sh),
+                    "Band-stop ΔAUROC": rng(d.median_diff),
+                    "Holm-significant loss": f"{len(neg)} / {len(d)}",
+                }
+            )
     return md(pd.DataFrame(rows))
 
 
