@@ -105,3 +105,6 @@ N23,G1 AUPRC n,paper-v1.3,results/revision/siena_g1/tables/g1_vs_prereg.csv,tabl
 N23,G1 AUPRC p Holm C1,paper-v1.3,results/revision/siena_g1/tables/g1_siena_auprc_C1_C3.csv,id=C1,p_holm,0.0002441,7
 N23,G1 Siena F1 min,paper-v1.3,results/revision/siena_g1/tables/g1_models_vs_prereg.csv,all,seedavg_subjmean_event_f1_g1:min,0.244,3
 N23,G1 Siena F1 max,paper-v1.3,results/revision/siena_g1/tables/g1_models_vs_prereg.csv,all,seedavg_subjmean_event_f1_g1:max,0.415,3
+N24,cnn1d median best epoch,paper-v1.1,results/revision/addendum/tables/d7_best_epoch_by_model.csv,model=cnn1d,best_epoch_median,8,0
+N24,cnn1d_aug median best epoch,paper-v1.1,results/revision/addendum/tables/d7_best_epoch_by_model.csv,model=cnn1d_aug,best_epoch_median,6,0
+N24,cnn1d_aug_mo median best epoch,paper-v1.1,results/revision/addendum/tables/d7_best_epoch_by_model.csv,model=cnn1d_aug_mo,best_epoch_median,8,0
