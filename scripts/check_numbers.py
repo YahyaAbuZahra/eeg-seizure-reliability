@@ -1,6 +1,7 @@
 """Check every manuscript number against the returned packages (docs/manuscript/number_sources.csv).
 
-python scripts/check_numbers.py --root-v1 <paper-v1> --root-v11 <paper-v1.1> --root-v12 <paper-v1.2 (E1)>
+python scripts/check_numbers.py --root-v1 <paper-v1> --root-v11 <paper-v1.1>
+    --root-v12 <paper-v1.2 (E1)> --root-v13 <paper-v1.3 (G1)>
 Table 3 (F4-within) is also checked cell by cell. Exits 1 on any mismatch.
 """
 
@@ -102,8 +103,15 @@ def main() -> int:
     ap.add_argument("--root-v1", type=Path, required=True)
     ap.add_argument("--root-v11", type=Path, required=True)
     ap.add_argument("--root-v12", type=Path, required=True)
+    ap.add_argument("--root-v13", type=Path, required=True)
     a = ap.parse_args()
-    roots = {"paper-v1": a.root_v1, "paper-v1.1": a.root_v11, "paper-v1.2": a.root_v12, "repo": HERE}
+    roots = {
+        "paper-v1": a.root_v1,
+        "paper-v1.1": a.root_v11,
+        "paper-v1.2": a.root_v12,
+        "paper-v1.3": a.root_v13,
+        "repo": HERE,
+    }
     bad = 0
     m = pd.read_csv(HERE / "docs/manuscript/number_sources.csv", dtype={"expected": str})
     for r in m.itertuples():

@@ -94,3 +94,14 @@ N22,ctxtf_aug share best <= 3,paper-v1.1,results/revision/addendum/tables/d7_bes
 N22,ctxtf_aug folds,paper-v1.1,results/revision/addendum/tables/d7_best_epoch_by_model.csv,model=ctxtf_aug,folds,15,0
 N11,F4 claims same sign on Siena,paper-v1.1,results/revision/addendum/tables/d1_claims.csv,family=F4-within,siena_same_sign:sum,45,0
 N20,D6 clusters,paper-v1.1,results/revision/addendum/d6_f5_without_chb12.json,json:n_clusters,,22,0
+N23,G1 seizures,paper-v1.3,results/revision/siena_g1/seizures_corrected.csv,count_rows,,47,0
+N23,G1 F3 C1 median,paper-v1.3,results/revision/siena_g1/tables/g1_vs_prereg.csv,table=F3&id=C1,median_g1,-0.029,3
+N23,G1 F3 C3 median,paper-v1.3,results/revision/siena_g1/tables/g1_vs_prereg.csv,table=F3&id=C3,median_g1,-0.010,3
+N23,G1 F3 C6 median,paper-v1.3,results/revision/siena_g1/tables/g1_vs_prereg.csv,table=F3&id=C6,median_g1,-0.017,3
+N23,G1 F3 p Holm,paper-v1.3,results/revision/siena_g1/tables/g1_vs_prereg.csv,table=F3,p_holm_g1:min,1,0
+N23,G1 AUPRC C1 median,paper-v1.3,results/revision/siena_g1/tables/g1_vs_prereg.csv,table=siena_auprc_C1_C3&id=C1,median_g1,0.097,3
+N23,G1 AUPRC C3 median,paper-v1.3,results/revision/siena_g1/tables/g1_vs_prereg.csv,table=siena_auprc_C1_C3&id=C3,median_g1,0.144,3
+N23,G1 AUPRC n,paper-v1.3,results/revision/siena_g1/tables/g1_vs_prereg.csv,table=siena_auprc_C1_C3&id=C1,n_g1,14,0
+N23,G1 AUPRC p Holm C1,paper-v1.3,results/revision/siena_g1/tables/g1_siena_auprc_C1_C3.csv,id=C1,p_holm,0.0002441,7
+N23,G1 Siena F1 min,paper-v1.3,results/revision/siena_g1/tables/g1_models_vs_prereg.csv,all,seedavg_subjmean_event_f1_g1:min,0.244,3
+N23,G1 Siena F1 max,paper-v1.3,results/revision/siena_g1/tables/g1_models_vs_prereg.csv,all,seedavg_subjmean_event_f1_g1:max,0.415,3

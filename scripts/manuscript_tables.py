@@ -237,7 +237,41 @@ def t_repro(v1: Path, v11: Path, v12: Path) -> str:
     return md(pd.DataFrame(rows))
 
 
-def render(v1: Path, v11: Path, v12: Path) -> dict[str, str]:
+def t_g1(v13: Path) -> str:
+    t = v13 / "results/revision/siena_g1/tables"
+    side = pd.read_csv(t / "g1_vs_prereg.csv")
+    models = pd.read_csv(t / "g1_models_vs_prereg.csv").set_index("model")
+    rows = []
+    for r in side.itertuples():
+        what = "event F1 (F3)" if r.table == "F3" else "window AUPRC"
+        pre = f"{r.n_prereg}, {f3(r.median_prereg)}, {p4(r.p_holm_prereg)}"
+        ci = f"[{f3(r.ci_low_g1)}, {f3(r.ci_high_g1)}]"
+        new = f"{r.n_g1}, {f3(r.median_g1)} {ci}, {p4(r.p_holm_g1)}"
+        rows.append(
+            {
+                "Comparison": f"{r.id}, {what}",
+                "As preregistered: n, median, p (Holm)": pre,
+                "Corrected: n, median [95 % CI], p (Holm)": new,
+                "Same sign": "yes" if r.same_sign else "no",
+            }
+        )
+    out = md(pd.DataFrame(rows)) + "\n"
+    rows = [
+        {
+            "Model": f"`{k}`",
+            "F1 prereg": f3(models.loc[k, "seedavg_subjmean_event_f1_prereg"]),
+            "F1 corrected": f3(models.loc[k, "seedavg_subjmean_event_f1_g1"]),
+            "FP/h prereg": f3(models.loc[k, "seedavg_subjmean_fp_per_hour_prereg"]),
+            "FP/h corrected": f3(models.loc[k, "seedavg_subjmean_fp_per_hour_g1"]),
+            "AUPRC prereg": f3(models.loc[k, "seedavg_subjmean_window_auprc_prereg"]),
+            "AUPRC corrected": f3(models.loc[k, "seedavg_subjmean_window_auprc_g1"]),
+        }
+        for k in MODELS
+    ]
+    return out + md(pd.DataFrame(rows))
+
+
+def render(v1: Path, v11: Path, v12: Path, v13: Path | None = None) -> dict[str, str]:
     return {
         "T4_F1_primary.md": t_f1(v1, v11),
         "T5_F2_secondary.md": t_f2(v1, v11),
@@ -247,6 +281,7 @@ def render(v1: Path, v11: Path, v12: Path) -> dict[str, str]:
         "T9_F4_between.md": t_f4_between(v1),
         "T10_ig_vs_ablation.md": t_ig_ablation(v1),
         "T11_reproducibility.md": t_repro(v1, v11, v12),
+        **({"T12_g1_siena.md": t_g1(v13)} if v13 else {}),
     }
 
 
@@ -254,9 +289,10 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     for k in ("v1", "v11", "v12"):
         ap.add_argument(f"--root-{k}", type=Path, required=True)
+    ap.add_argument("--root-v13", type=Path)
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
-    tables = render(a.root_v1, a.root_v11, a.root_v12)
+    tables = render(a.root_v1, a.root_v11, a.root_v12, a.root_v13)
     if a.check:
         bad = [k for k, v in tables.items() if not (OUT / k).exists() or (OUT / k).read_text() != v]
         print("tables identical" if not bad else f"tables differ: {bad}")
