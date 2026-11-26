@@ -27,7 +27,7 @@ setsid nohup python scripts/14_app.py --gpu "${GPU}" > logs/app.out 2>&1 < /dev/
 for _ in $(seq 1 90); do
   if curl -s -o /dev/null localhost:8000/api/runs; then
     echo "Lab is running. $(head -1 logs/app.out)"
-    echo "On your laptop: run open_lab.ps1 (or: ssh -N -L 8000:localhost:8000 inesc-g07) and open http://localhost:8000"
+    echo "On your laptop: run open_lab.ps1 (or: ssh -N -L 8000:localhost:8000 <server>) and open http://localhost:8000"
     exit 0
   fi
   sleep 1

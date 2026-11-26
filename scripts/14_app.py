@@ -5,7 +5,7 @@ On the lab server:
     python scripts/14_app.py --gpu 5            # GPU for live inference / explanations
     python scripts/14_app.py --gpu cpu          # no GPU needed (slower live inference)
 On your laptop (second terminal), forward the port, then open http://localhost:8000
-    ssh -N -L 8000:localhost:8000 inesc-g07
+    ssh -N -L 8000:localhost:8000 <server>
 (VS Code Remote-SSH forwards the port automatically.)
 """
 

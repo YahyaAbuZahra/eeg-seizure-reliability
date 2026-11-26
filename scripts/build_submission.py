@@ -104,9 +104,10 @@ def build(md_path: Path, out: Path) -> None:
     main = [
         f"# {TITLE}",
         "",
-        "**[Author name]**^1^",
+        "**Yahya ABUZAHRA**^1^",
         "",
-        "^1^ [Affiliation, city, country]. E-mail: [corresponding e-mail]. ORCID: [0000-0000-0000-0000]",
+        "^1^ INESC-ID, Lisbon, Portugal. E-mail: yahyaabuzahra@inesc-id.pt. "
+        "ORCID: https://orcid.org/0009-0000-6868-0194",
         "",
         "## Abstract",
         s["Abstract"],
@@ -123,9 +124,8 @@ def build(md_path: Path, out: Path) -> None:
     for k in ("4. Discussion", "5. Limitations", "6. Conclusion"):
         main += [f"## {k}", s[k], ""]
     main += [
-        "## Acknowledgements",
-        "",
-        f"**Use of generative AI.** {ai}",
+        "## Use of generative AI",
+        ai,
         "",
         "## Data availability",
         data,
@@ -135,15 +135,14 @@ def build(md_path: Path, out: Path) -> None:
         "from the tagged result packages.",
         "",
         "## Conflict of interest",
-        "[The author declares no conflict of interest — author to confirm.]",
+        "The author declares no conflict of interest.",
         "",
         "## Ethics statement",
-        "This study used only publicly available EEG databases (CHB-MIT and Siena, "
-        "PhysioNet). No new data were collected. [Author to confirm whether the institution requires a "
-        "statement or waiver.]",
+        "This study used only publicly available, de-identified EEG databases (CHB-MIT and Siena, "
+        "PhysioNet). No new data were collected.",
         "",
         "## Funding",
-        "[Funding sources and grant numbers, or: This research received no specific funding.]",
+        "This research received no specific funding.",
         "",
         "## References",
         references(),

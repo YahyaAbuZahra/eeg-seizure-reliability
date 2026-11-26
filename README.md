@@ -95,6 +95,64 @@ make calibrate         # step 15: calibration on saved predictions (no retrainin
 All models share splits, labels, thresholds (chosen on validation subjects), event scoring,
 stress tests and explanations; only the model input differs.
 
+## How to reproduce
+
+Every number in the manuscript comes from one of four tagged runs. Each run script checks that the
+working tree is clean, that `HEAD` is the expected tag and that the tests pass (gate a), and refuses to
+start otherwise. Hardware used: one Linux server with NVIDIA RTX A6000 GPUs (48 GB), Python 3.13.
+Use `--estimate-only` with any run script for a wall-time estimate first.
+
+**1. Environment and CHB-MIT data** (about 43 GB; CHB-MIT and Siena are downloaded from PhysioNet,
+never stored in this repository)
+
+```bash
+git clone <repository-url> eeg-reliability && cd eeg-reliability
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev,dl]"
+make test
+make download          # CHB-MIT v1.0.0 from PhysioNet's AWS mirror (resumable)
+make verify            # SHA-256 of every file
+make audit
+make preprocess        # 18-channel montage, 0.5-45 Hz filter, float32 arrays
+```
+
+The subject-level splits are frozen in `configs/splits/` (SHA-256 in the table below); do not
+regenerate them.
+
+**2. Main results (`paper-v1`)**: 12 models x 3 seeds x 5 folds, stress tests, integrated gradients,
+Siena (downloaded by the pipeline), statistics and independent verification.
+
+```bash
+git checkout paper-v1
+tmux new -s revision
+GPUS=0,1 bash scripts/run_revision.sh     # -> results/revision_package.tar.gz (+ .sha256)
+```
+
+**3. Post-run checks D1-D7 (`paper-v1.1`)**, **replicate agreement E1 (`paper-v1.2`)** and
+**Siena with corrected annotations G1 (`paper-v1.3`)**, each from its own tag, in this order:
+
+```bash
+git checkout paper-v1.1 && bash scripts/run_addendum.sh   # -> results/addendum_package.tar.gz
+git checkout paper-v1.2 && bash scripts/run_e1.sh         # -> results/e1_package.tar.gz
+git checkout paper-v1.3 && bash scripts/run_g1.sh         # -> results/g1_package.tar.gz
+```
+
+**4. Check every number in the manuscript** against the four packages:
+
+```bash
+git checkout submission-v1.3
+for p in revision addendum e1 g1; do mkdir -p pkg/$p && tar xzf results/${p}_package.tar.gz -C pkg/$p; done
+R="--root-v1 pkg/revision --root-v11 pkg/addendum --root-v12 pkg/e1 --root-v13 pkg/g1"
+python scripts/derived_tables.py --root-v1 pkg/revision --root-v11 pkg/addendum
+python scripts/manuscript_tables.py $R --check   # tables identical to docs/manuscript/tables/
+python scripts/manuscript_figures.py --root-v1 pkg/revision --root-v11 pkg/addendum --root-v13 pkg/g1
+python scripts/check_numbers.py $R               # ends with: ALL NUMBERS MATCH
+```
+
+`docs/manuscript/number_sources.csv` maps every number in the text (markers N1-N24) to its file and
+column in the packages. The preregistration and all amendments are in `docs/preregistration.md`
+(tags `prereg-v1.0` to `prereg-v1.5`).
+
 ## Provenance and frozen artefacts (audit revision, Phase 0)
 
 - The code is under git. Every result must come from a commit: `scripts/07_train.py` **refuses to
@@ -139,7 +197,7 @@ bash scripts/run_revision.sh --estimate-only    # wall-time estimate only
 
 ### Post-run addendum D1–D7 (prereg v1.3 §11a, tag `paper-v1.1`)
 
-Checks of the frozen `paper-v1` results requested by the supervisor; no `paper-v1` output is
+Post-run checks of the frozen `paper-v1` results (see prereg v1.5 §11b for who requested them); no `paper-v1` output is
 rewritten. Run after the revision pipeline, from tag `paper-v1.1`:
 
 ```bash
@@ -193,7 +251,7 @@ A browser tool to inspect any recording with the trained models, out of sample o
 ```bash
 pip install -e ".[app]"                  # once, on the server
 make app GPU=5                           # on the server; keep it running
-ssh -N -L 8000:localhost:8000 inesc-g07  # on your laptop, second terminal
+ssh -N -L 8000:localhost:8000 <server>  # on your laptop, second terminal
 # open http://localhost:8000
 ```
 The server listens on 127.0.0.1 only; it is reachable solely through the SSH tunnel.

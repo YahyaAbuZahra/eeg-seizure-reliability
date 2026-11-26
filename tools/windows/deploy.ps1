@@ -8,7 +8,7 @@
 #   2. uploads it to the server
 #   3. unpacks it over ~/eeg-reliability (code only; data, results and logs are not in the zip)
 #   4. runs scripts/update_server.sh on the server: tests, then restarts the lab
-param([string]$Server = "inesc-g07", [string]$Gpu = "5")
+param([string]$Server = "<server>", [string]$Gpu = "5")
 $ErrorActionPreference = "Stop"
 
 $zip = Get-ChildItem -Path "$HOME\Downloads", "$HOME\Desktop" -Filter "eeg-reliability-v*.zip" -ErrorAction SilentlyContinue |
