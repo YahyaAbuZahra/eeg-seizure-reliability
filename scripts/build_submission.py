@@ -59,7 +59,9 @@ def clean(text: str) -> str:
                 block.append([c.strip() for c in lines[i].strip("|").split("|")])
                 i += 1
             k = block[0].index("Source")
-            out += ["| " + " | ".join(c for j, c in enumerate(r) if j != k) + " |" for r in block]
+            out += [
+                "| " + " | ".join(c.replace("`", "") for j, c in enumerate(r) if j != k) + " |" for r in block
+            ]
             continue
         out.append(lines[i].replace("`", "") if lines[i].startswith("|") else lines[i])
         i += 1
