@@ -155,6 +155,11 @@ column in the packages. The preregistration and all amendments are in `docs/prer
 
 ## Provenance and frozen artefacts (audit revision, Phase 0)
 
+Commit hashes changed once, on 2026-11-28, when the author name and e-mail in the history were
+corrected (`git filter-repo --mailmap`; file contents unchanged, tag names unchanged). Hashes recorded
+in result packages, run manifests and audit snapshots are the old ones; `docs/provenance/commit_map.csv`
+maps every old hash to the new one.
+
 - The code is under git. Every result must come from a commit: `scripts/07_train.py` **refuses to
   train from a working tree with uncommitted or untracked files**, and every `run_manifest.json`
   records the full commit, the dirty flag, and torch / CUDA / cuDNN / driver versions.
