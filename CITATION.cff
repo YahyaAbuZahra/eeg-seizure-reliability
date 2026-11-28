@@ -8,6 +8,8 @@ authors:
     affiliation: "INESC-ID, Lisbon, Portugal"
     orcid: "https://orcid.org/0009-0000-6868-0194"
 license: MIT
+doi: "10.5281/zenodo.24632292"
+repository-code: "https://github.com/YahyaAbuZahra/eeg-seizure-reliability"
 version: "submission-v1.3"
 keywords:
   - seizure detection

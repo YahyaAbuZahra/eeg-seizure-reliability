@@ -3,7 +3,7 @@
 **A pre-specified reliability study of deep-learning seizure detectors on CHB-MIT, with external validation on Siena.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![DOI](https://zenodo.org/badge/DOI/ZENODO_DOI.svg)](https://doi.org/ZENODO_DOI)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24632292.svg)](https://doi.org/10.5281/zenodo.24632292)
 ![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)
 ![Tests](https://img.shields.io/badge/tests-162%20passed-brightgreen.svg)
 
@@ -100,7 +100,9 @@ git checkout paper-v1.2 && bash scripts/run_e1.sh         # -> results/e1_packag
 git checkout paper-v1.3 && bash scripts/run_g1.sh         # -> results/g1_package.tar.gz
 ```
 
-**4. Check every number in the manuscript** against the four packages:
+**4. Check every number in the manuscript** against the four packages. The packages are produced by
+steps 2-3 and are also archived with this repository on Zenodo (doi:10.5281/zenodo.24632292, files
+`*_package.tar.gz` with `SHA256SUMS`); to check the numbers without re-running, download them into `results/`:
 
 ```bash
 git checkout submission-v1.3
@@ -154,7 +156,7 @@ If you use this code, please cite the paper and the archived software (see `CITA
 
 > ABUZAHRA, Y. (2026) *Do architecture and context gains in EEG seizure detection survive seeds,
 > subject-level testing and external data? A pre-specified reliability study.* Software, Zenodo,
-> doi:ZENODO_DOI.
+> doi:10.5281/zenodo.24632292.
 
 ## Licence
 
