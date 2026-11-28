@@ -90,6 +90,113 @@ def references() -> str:
     return re.sub(r"<!--.*?-->", "", f.read_text(), flags=re.S).strip()
 
 
+def format_tables(docx_path: Path) -> None:
+    """Tables at 8 pt with column widths from their content, so no word or number is split.
+
+    A column is never narrower than its longest unbreakable token (text between spaces). Tables whose
+    minimum width does not fit a portrait page go on a landscape page of their own.
+    """
+    from copy import deepcopy
+
+    from docx import Document
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from docx.shared import Pt
+
+    twips_per_char, pad = 110, 260  # 8 pt DejaVu (widest glyphs: minus sign, mono code), plus cell margins
+    portrait_w, landscape_w = 11906 - 2 * 1247, 16838 - 2 * 1247
+
+    doc = Document(str(docx_path))
+    body = doc.element.body
+    sect = body.find(qn("w:sectPr"))
+    if sect.find(qn("w:pgSz")) is None:  # A4, 2.2 cm margins
+        pgsz = OxmlElement("w:pgSz")
+        pgsz.set(qn("w:w"), "11906")
+        pgsz.set(qn("w:h"), "16838")
+        sect.insert(0, pgsz)
+    if sect.find(qn("w:pgMar")) is None:
+        mar = OxmlElement("w:pgMar")
+        for k, v in (
+            ("top", 1247),
+            ("right", 1247),
+            ("bottom", 1247),
+            ("left", 1247),
+            ("header", 709),
+            ("footer", 709),
+            ("gutter", 0),
+        ):
+            mar.set(qn(f"w:{k}"), str(v))
+        sect.find(qn("w:pgSz")).addnext(mar)
+    portrait = deepcopy(sect)
+
+    def set_w(el, tag, w):
+        x = el.find(qn(tag))
+        if x is None:
+            x = OxmlElement(tag)
+            el.insert(0, x) if tag != "w:tblW" else el.append(x)
+        x.set(qn("w:w"), str(int(w)))
+        x.set(qn("w:type"), "dxa")
+
+    for tbl in doc.tables:
+        rows = [list(r.cells) for r in tbl.rows]
+        ncol = len(tbl.columns)
+        mins, wants = [0] * ncol, [0] * ncol
+        for r in rows:
+            for k, c in enumerate(r[:ncol]):
+                text = c.text
+                tok = max(
+                    (sum(1.35 if ch.isupper() or ch in "−—%Δ" else 1 for ch in t) for t in text.split()),
+                    default=0,
+                )
+                mins[k] = max(mins[k], tok * twips_per_char + pad)
+                wants[k] = max(wants[k], min(len(text), 40) * twips_per_char + pad)
+                for par in c.paragraphs:
+                    pf = par.paragraph_format
+                    pf.space_before, pf.space_after = Pt(0), Pt(0)
+                    for run in par.runs:
+                        run.font.size = Pt(8)
+                        run.text = re.sub(r"(?<=\w)-(?=\w)", "\u2011", run.text)  # no break at hyphens
+        landscape = sum(mins) > portrait_w
+        avail = landscape_w if landscape else portrait_w
+        extra = max(avail - sum(mins), 0)
+        grow = [max(w - m, 0) for w, m in zip(wants, mins, strict=True)]
+        widths = [m + (extra * g / sum(grow) if sum(grow) else 0) for m, g in zip(mins, grow, strict=True)]
+        widths = [min(w, m + g) for w, m, g in zip(widths, mins, grow, strict=True)]
+        tblpr = tbl._tbl.tblPr
+        set_w(tblpr, "w:tblW", sum(widths))
+        lay = tblpr.find(qn("w:tblLayout"))
+        if lay is None:
+            lay = OxmlElement("w:tblLayout")
+            tblpr.append(lay)
+        lay.set(qn("w:type"), "fixed")
+        grid = tbl._tbl.tblGrid
+        for k, gc in enumerate(grid.findall(qn("w:gridCol"))):
+            gc.set(qn("w:w"), str(int(widths[k])))
+        for r in rows:
+            for k, c in enumerate(r[:ncol]):
+                set_w(c._tc.get_or_add_tcPr(), "w:tcW", widths[k])
+        if landscape:
+            prev = tbl._tbl.getprevious()
+            anchor = prev if prev is not None and prev.tag == qn("w:p") else tbl._tbl
+            brk = OxmlElement("w:p")
+            ppr = OxmlElement("w:pPr")
+            ppr.append(deepcopy(portrait))
+            brk.append(ppr)
+            anchor.addprevious(brk)
+            land = deepcopy(portrait)
+            pg = land.find(qn("w:pgSz"))
+            w, h = pg.get(qn("w:w")), pg.get(qn("w:h"))
+            pg.set(qn("w:w"), h)
+            pg.set(qn("w:h"), w)
+            pg.set(qn("w:orient"), "landscape")
+            end = OxmlElement("w:p")
+            ppr2 = OxmlElement("w:pPr")
+            ppr2.append(land)
+            end.append(ppr2)
+            tbl._tbl.addnext(end)
+    doc.save(str(docx_path))
+
+
 def build(md_path: Path, out: Path) -> None:
     s = sections(md_path.read_text())
     stm = s["Statements"]
@@ -184,6 +291,7 @@ def build(md_path: Path, out: Path) -> None:
             ],
             check=True,
         )
+        format_tables(out / f"{name}.docx")
         subprocess.run(
             ["soffice", "--headless", "--convert-to", "pdf", "--outdir", str(out), str(out / f"{name}.docx")],
             check=True,
