@@ -1,99 +1,62 @@
-# EEG Seizure-Detection Reliability
+# Do architecture and context gains in EEG seizure detection survive seeds, subject-level testing and external data?
 
-**Do deep-learning seizure detectors look at the brain — or at the muscles?**
+**A pre-specified reliability study of deep-learning seizure detectors on CHB-MIT, with external validation on Siena.**
 
-This project assesses the *reliability* of deep-learning models for seizure
-detection on the CHB-MIT Scalp EEG Database: generalisation to unseen
-patients, robustness to artifacts (EMG, channel loss, spectral ablation) and
-physiological plausibility of their explanations, validated with a clinical
-collaborator.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![DOI](https://zenodo.org/badge/DOI/ZENODO_DOI.svg)](https://doi.org/ZENODO_DOI)
+![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)
+![Tests](https://img.shields.io/badge/tests-162%20passed-brightgreen.svg)
 
-> Status: **Phase 2 — baseline training** (data audited & preprocessed, EDA done, subject-level splits, CNN1D + EEGNet, clinical event-level evaluation)
+Code, preregistration and analysis for the manuscript of the same title (Yahya ABUZAHRA,
+INESC-ID, Lisbon; submitted to the *Journal of Neural Engineering*). Every number in the paper is
+produced by a tagged commit of this repository and checked automatically against the result packages.
 
 ---
 
-## Repository layout
+## Summary
 
-```
-eeg-reliability/
-├── configs/            all settings (YAML) — the single source of truth
-│   ├── dataset.yaml    montage, subjects, annotation policy
-│   └── preprocess.yaml filter settings (one tag per variant)
-├── scripts/            numbered pipeline steps, run in order
-│   ├── 00_check_server.sh
-│   ├── 01_download_chbmit.sh
-│   ├── 02_verify_checksums.sh
-│   ├── 03_audit_dataset.py
-│   ├── 04_preprocess.py
-│   ├── 05_explore.py
-│   ├── 06_make_splits.py
-│   ├── 07_train.py / 07_train_all.sh
-│   ├── 08_summarize.py
-│   ├── 09_stress_test.py / 09_stress_all.sh / 10_stress_summary.py
-│   ├── 11_false_alarms.py           when / what are the false alarms
-│   ├── 12_explain.py / 12_explain_all.sh   Integrated-Gradients maps
-│   ├── 13_compare_runs.py           paired comparison of runs
-│   ├── 14_app.py                    start the interactive reliability lab
-│   ├── 15_calibration.py            temperature scaling + patient-adaptive thresholds
-│   └── 16_snapshot.py               compact results snapshot (audit)
-├── src/eegrel/         importable, tested library code
-│   ├── config.py       config loading + fingerprint
-│   ├── provenance.py   run manifests + logging
-│   ├── data/           parser, channels, montage, audit, preprocessing, splits
-│   ├── analysis/       exploratory data analysis, false-alarm timing
-│   ├── models/         CNN1D, EEGNet, CtxTransformer (60 s context, ADR 0009)
-│   ├── training/       training loop, prediction, augmentation
-│   ├── evaluation/     window + event-level clinical metrics
-│   ├── robustness/     perturbations + stress-test runner
-│   ├── explain/        Integrated Gradients (channel / region / band evidence)
-│   └── app/            back end of the lab: service (numpy), model runner (torch), HTTP (FastAPI)
-├── app/frontend/       the lab's browser interface (plain HTML/JS, no build step)
-├── tests/              unit + synthetic end-to-end tests (pytest)
-├── docs/
-│   ├── decisions/      architecture/method decision records (ADRs)
-│   └── lab_notebook.md dated log of what was run and what was learned
-├── notebooks/          exploration only — never the source of a result
-├── data/               raw / interim / processed   (git-ignored)
-├── results/            figures, tables, metrics    (git-ignored)
-└── logs/               run logs                    (git-ignored)
-```
+We trained **12 models** (a 1D CNN and EEGNet up to a 60 s CNN-Transformer) with **3 seeds** each under
+**subject-level 5-fold cross-validation** on CHB-MIT (23 subjects, 198 seizures) and applied them
+without retraining to the **Siena** database (14 patients). The primary endpoint was per-subject
+**event F1**. A result counted as a claim only if it was Holm-significant, had the same sign in every
+seed and, for key comparisons, pointed the same way on Siena. The rules were fixed in a
+preregistration time-stamped in git before the confirmatory runs.
 
-## Quick start
+**Main findings**
 
-```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev,dl]"
-make test              # all tests must pass before anything else
-make check             # step 00: record server specs
-tmux new -s download
-make download          # step 01: ~43 GB from PhysioNet's AWS mirror, resumable
-make verify            # step 02: SHA256 check of every file
-make audit             # step 03: measure everything about the raw data
-make preprocess        # step 04: 18-channel montage, filtering, float32 arrays
-make explore           # step 05: figures + tables in results/eda/
-make splits            # step 06: subject-level 5-fold CV
-make train-quick       # step 07: 2-epoch smoke test on one GPU
-make train-all         # step 07: 5 folds in parallel (one GPU each)
-make summarize         # step 08: subject-level results table
-make stress-all        # step 09-10: stress tests on the trained folds
-make false-alarms      # step 11: false alarms by clock hour + band signature
-make explain-all       # step 12: Integrated-Gradients explanations
-make compare           # step 13: baseline vs v6 ablations vs EEGNet
-make app GPU=5         # step 14: interactive reliability lab (see below)
-make calibrate         # step 15: calibration on saved predictions (no retraining)
-```
+- No architecture or context comparison improved event F1, and none replicated on Siena.
+- Long context raised window AUPRC in the Transformer (median +0.118 over the same model at 4 s), in
+  every seed and on Siena; better window ranking did not give better alarms.
+- Removing δ or θ power, or shuffling channels, lowered AUROC in most models; integrated gradients
+  pointed to β/γ bands whose removal had no effect.
+- Same-seed Transformer retrainings detected nearly the same seizures but placed false alarms
+  differently; CNN retrainings were identical.
 
-### Models
+## Repository at a glance
 
-| config | model | input the model sees | label |
-|---|---|---|---|
-| `train.yaml` | CNN1D (244 k params) | 4 s | 4 s window |
-| `train_cnn1d_aug.yaml` / `_w8` | CNN1D + augmentation | 4 s / 8 s | 4 s / 8 s |
-| `train_eegnet.yaml` | EEGNet-8,2 (2.4 k) | 4 s | 4 s |
-| `train_ctx_transformer.yaml` | CNN + Transformer (ADR 0009) | **60 s centred on the window** | 4 s window |
+| Path | Content |
+|---|---|
+| `docs/preregistration.md` | Preregistration v1.0–v1.5 with every amendment (tags `prereg-v1.0` … `prereg-v1.5`) |
+| `src/eegrel/` | Tested library: data parsing and montage, models, training, event scoring, stress tests, integrated gradients, statistics |
+| `scripts/` | Numbered pipeline steps and the four tagged run scripts (`run_revision.sh`, `run_addendum.sh`, `run_e1.sh`, `run_g1.sh`) |
+| `configs/` | All settings (YAML), frozen subject-level splits, Siena annotation corrections |
+| `docs/manuscript/` | Tables, figures, number-to-source map (`number_sources.csv`), reference list |
+| `docs/decisions/` | Design decision records (ADRs) |
+| `docs/lab_notebook.md` | Dated log of what was run |
+| `tests/` | Unit and synthetic end-to-end tests (`pytest`) |
 
-All models share splits, labels, thresholds (chosen on validation subjects), event scoring,
-stress tests and explanations; only the model input differs.
+Raw EEG is **not** included; both databases are downloaded from PhysioNet by the scripts.
+
+## Tags
+
+| Tag | What it fixes |
+|---|---|
+| `prereg-v1.0` … `prereg-v1.5` | Preregistration and its amendments, each committed before the code it governs |
+| `paper-v1` | Main confirmatory results (12 models × 3 seeds × 5 folds, Siena, statistics) |
+| `paper-v1.1` | Post-run checks D1–D7 |
+| `paper-v1.2`, `paper-v1.2.1` | Replicate agreement E1 (post hoc) |
+| `paper-v1.3`, `paper-v1.3.1` | Siena with corrected annotations G1 (post hoc) |
+| `submission-v1.3` | Version archived on Zenodo with the submitted manuscript |
 
 ## How to reproduce
 
@@ -106,7 +69,7 @@ Use `--estimate-only` with any run script for a wall-time estimate first.
 never stored in this repository)
 
 ```bash
-git clone <repository-url> eeg-reliability && cd eeg-reliability
+git clone https://github.com/GITHUB_USER/eeg-seizure-reliability.git eeg-reliability && cd eeg-reliability
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev,dl]"
 make test
@@ -153,7 +116,7 @@ python scripts/check_numbers.py $R               # ends with: ALL NUMBERS MATCH
 column in the packages. The preregistration and all amendments are in `docs/preregistration.md`
 (tags `prereg-v1.0` to `prereg-v1.5`).
 
-## Provenance and frozen artefacts (audit revision, Phase 0)
+## Provenance
 
 Commit hashes changed once, on 2026-11-28, when the author name and e-mail in the history were
 corrected (`git filter-repo --mailmap`; file contents unchanged, tag names unchanged). Hashes recorded
@@ -173,7 +136,65 @@ maps every old hash to the new one.
 | `configs/splits/subject_k5_seed42.json` | `9210724fe059d10c2f4435d3b1ed56cdbfdbad178dd612899f604d970d8c976e` |
 | `audit/snapshots/snapshot_20261029T055342Z.json` (results of the 5 legacy runs) | `ae5d4d88a8da50fb3324ceee98e30a74d75f38d516ab5cde0692ab04a57eb458` |
 
-## Revision pipeline (prereg v1.2, phases 1–5 + independent verification)
+## Data
+
+Both databases are public, de-identified and used under their PhysioNet licences; no new data were
+collected.
+
+- **CHB-MIT Scalp EEG Database v1.0.0**: <https://physionet.org/content/chbmit/1.0.0/>
+  (Guttag, 2010, doi:10.13026/C2K01R; Shoeb, 2009).
+- **Siena Scalp EEG Database v1.0.0**: <https://physionet.org/content/siena-scalp-eeg/1.0.0/>
+  (Detti, 2020, doi:10.13026/5d4a-j060; Detti, Vatti and Zabalo Manrique de Lara, 2020,
+  *Processes* 8(7), 846).
+- PhysioNet: Pollard et al., 2026, *Nature Health*, doi:10.1038/s44360-026-00096-z.
+
+## Citation
+
+If you use this code, please cite the paper and the archived software (see `CITATION.cff`):
+
+> ABUZAHRA, Y. (2026) *Do architecture and context gains in EEG seizure detection survive seeds,
+> subject-level testing and external data? A pre-specified reliability study.* Software, Zenodo,
+> doi:ZENODO_DOI.
+
+## Licence
+
+Code: [MIT](LICENSE). The EEG databases keep their own PhysioNet licences.
+
+## Use of generative AI
+
+Claude (Anthropic) was used for design critique, methodological review, code, analysis and drafting;
+see the manuscript's statement on the use of generative AI. All results were produced by the code in
+this repository and checked by the author.
+
+---
+
+## Further technical documentation
+
+### Research principles
+
+1. **Nothing is assumed.** Every fact about the data is measured by the audit.
+2. **One config, no magic numbers.** Code reads all parameters from `configs/`.
+3. **Every result is traceable.** Each step writes a `run_manifest.json`
+   (git commit, config hash, package versions, command).
+4. **Subject-level separation.** Recordings of the same person never appear in
+   both training and evaluation (CHB-MIT `chb21` = `chb01`).
+5. **Clinically meaningful evaluation.** Continuous recordings, event-level
+   sensitivity and false alarms per hour — not balanced window accuracy.
+6. **Decisions are written down** in `docs/decisions/` before they are coded.
+
+### Models (legacy configurations)
+
+| config | model | input the model sees | label |
+|---|---|---|---|
+| `train.yaml` | CNN1D (244 k params) | 4 s | 4 s window |
+| `train_cnn1d_aug.yaml` / `_w8` | CNN1D + augmentation | 4 s / 8 s | 4 s / 8 s |
+| `train_eegnet.yaml` | EEGNet-8,2 (2.4 k) | 4 s | 4 s |
+| `train_ctx_transformer.yaml` | CNN + Transformer (ADR 0009) | **60 s centred on the window** | 4 s window |
+
+All models share splits, labels, thresholds (chosen on validation subjects), event scoring,
+stress tests and explanations; only the model input differs.
+
+### Revision pipeline (prereg v1.2, phases 1–5 + independent verification)
 
 One command runs everything the preregistration (`docs/preregistration.md`, v1.2) asks for, from the
 commit tagged `paper-v1`:
@@ -200,7 +221,7 @@ bash scripts/run_revision.sh --estimate-only    # wall-time estimate only
 - **Progress:** `results/revision_progress.md` (phase, job, status, elapsed, ETA, flags).
 - Design notes: `docs/decisions/0010-revision-pipeline.md`.
 
-### Post-run addendum D1–D7 (prereg v1.3 §11a, tag `paper-v1.1`)
+#### Post-run addendum D1–D7 (prereg v1.3 §11a, tag `paper-v1.1`)
 
 Post-run checks of the frozen `paper-v1` results (see prereg v1.5 §11b for who requested them); no `paper-v1` output is
 rewritten. Run after the revision pipeline, from tag `paper-v1.1`:
@@ -218,29 +239,7 @@ bash scripts/run_addendum.sh            # ≈ 2–3 h; GPUS=… as above
   (independently verified) · D6 F5 without chb12 · D7 training curves.
 - Output: `results/revision/addendum/` and `results/addendum_package.tar.gz` (+ `.sha256`).
 
-## Research principles
-
-1. **Nothing is assumed.** Every fact about the data is measured by the audit.
-2. **One config, no magic numbers.** Code reads all parameters from `configs/`.
-3. **Every result is traceable.** Each step writes a `run_manifest.json`
-   (git commit, config hash, package versions, command).
-4. **Subject-level separation.** Recordings of the same person never appear in
-   both training and evaluation (CHB-MIT `chb21` = `chb01`).
-5. **Clinically meaningful evaluation.** Continuous recordings, event-level
-   sensitivity and false alarms per hour — not balanced window accuracy.
-6. **Decisions are written down** in `docs/decisions/` before they are coded.
-
-## Data
-
-CHB-MIT Scalp EEG Database v1.0.0 — PhysioNet
-(<https://physionet.org/content/chbmit/1.0.0/>). Please cite:
-
-- Shoeb, A. (2009). *Application of Machine Learning to Epileptic Seizure Onset
-  Detection and Treatment*. PhD thesis, MIT.
-- Goldberger, A. et al. (2000). PhysioBank, PhysioToolkit, and PhysioNet.
-  *Circulation* 101(23):e215–e220.
-
-## The reliability lab (interactive)
+### The reliability lab (interactive)
 
 A browser tool to inspect any recording with the trained models, out of sample only
 (each recording is scored by the fold model for which its subject was a test subject).
@@ -261,7 +260,7 @@ ssh -N -L 8000:localhost:8000 <server>  # on your laptop, second terminal
 ```
 The server listens on 127.0.0.1 only; it is reachable solely through the SSH tunnel.
 
-### Updating the server from Windows (one step)
+#### Updating the server from Windows (one step)
 
 `tools/windows/deploy.ps1` uploads the newest `eeg-reliability-v*.zip` from Downloads or Desktop,
 unpacks it on the server, runs the tests and restarts the lab; `tools/windows/open_lab.ps1` opens it.

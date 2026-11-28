@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Do architecture and context gains in EEG seizure detection survive seeds, subject-level testing and external data? A pre-specified reliability study (code and preregistration)"
+type: software
+authors:
+  - family-names: ABUZAHRA
+    given-names: Yahya
+    affiliation: "INESC-ID, Lisbon, Portugal"
+    orcid: "https://orcid.org/0009-0000-6868-0194"
+license: MIT
+version: "submission-v1.3"
+keywords:
+  - seizure detection
+  - EEG
+  - deep learning
+  - reproducibility
+  - external validation
+  - preregistration
