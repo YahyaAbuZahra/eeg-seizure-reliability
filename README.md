@@ -69,7 +69,7 @@ Use `--estimate-only` with any run script for a wall-time estimate first.
 never stored in this repository)
 
 ```bash
-git clone https://github.com/GITHUB_USER/eeg-seizure-reliability.git eeg-reliability && cd eeg-reliability
+git clone https://github.com/YahyaAbuZahra/eeg-seizure-reliability.git eeg-reliability && cd eeg-reliability
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev,dl]"
 make test
